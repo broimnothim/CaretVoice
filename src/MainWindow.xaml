@@ -1,0 +1,103 @@
+<Window Language="en-US" x:Class="CaretVoice.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CaretVoice"
+ Width="560" Height="644" Title="CaretVoice" WindowStartupLocation="CenterScreen" WindowStyle="None"
+ ResizeMode="CanMinimize" Background="#FBFCFC" FontFamily="Segoe UI Variable Text, Segoe UI"
+ FontSize="14" Foreground="{StaticResource Ink}" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <WindowChrome.WindowChrome>
+  <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="10"/>
+ </WindowChrome.WindowChrome>
+ <Viewbox Stretch="Uniform">
+  <Grid Width="560" Height="644">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="74"/><RowDefinition/><RowDefinition Height="65"/>
+   </Grid.RowDefinitions>
+   <Grid Background="Transparent" MouseLeftButtonDown="DragHeader" Margin="26,0,10,0">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <Border Background="{StaticResource Accent}" CornerRadius="11" Width="36" Height="36">
+      <Path Stroke="White" StrokeThickness="3.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+       VerticalAlignment="Center" HorizontalAlignment="Center" Data="M0,8 V13 M5.5,3 V18 M11,0 V15 M16.5,6 V11"/>
+     </Border>
+     <TextBlock Text="CaretVoice" Margin="11,0,0,1" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="23" FontWeight="Bold"/>
+    </StackPanel>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+     <Button x:Name="Options" Content="&#xE713;" Style="{StaticResource IconButton}" ToolTip="Settings" AutomationProperties.Name="Settings" Click="ToggleSettings"/>
+     <Border Height="18" Width="1" Background="#DBE1DF" Margin="7,0"/>
+     <Button Content="&#xE921;" Style="{StaticResource IconButton}" FontSize="13" ToolTip="Minimize" AutomationProperties.Name="Minimize" Click="Minimize"/>
+     <Button Content="&#xE8BB;" Style="{StaticResource IconButton}" FontSize="13" ToolTip="Hide in the system tray" AutomationProperties.Name="Hide" Click="HidePanel"/>
+    </StackPanel>
+   </Grid>
+   <Grid x:Name="Home" Grid.Row="1" Margin="24,0">
+    <Grid.RowDefinitions><RowDefinition Height="259"/><RowDefinition Height="75"/><RowDefinition/></Grid.RowDefinitions>
+    <Border Background="#E2F3ED" CornerRadius="22" BorderBrush="#CEE8DE" BorderThickness="1">
+     <Grid Margin="22,16,22,18">
+      <Grid.RowDefinitions><RowDefinition Height="43"/><RowDefinition/><RowDefinition Height="54"/></Grid.RowDefinitions>
+      <TextBlock x:Name="Headline" Text="Ready to dictate" FontSize="26" FontWeight="SemiBold" FontFamily="Segoe UI Variable Display, Segoe UI"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource Accent}" Text="&#xE72E;" Margin="0,1,6,0"/>
+       <TextBlock Text="On device" FontWeight="SemiBold" Foreground="{StaticResource Accent}"/>
+      </StackPanel>
+      <local:Wave x:Name="Meter" Grid.Row="1" Margin="0,4,0,11"/>
+      <StackPanel Grid.Row="2" Orientation="Horizontal">
+       <Button x:Name="Record" Background="{StaticResource Accent}" Foreground="White" Height="48" Padding="16,0" Click="ToggleLocal">
+        <StackPanel Orientation="Horizontal">
+         <TextBlock x:Name="RecordIcon" Text="&#xE720;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Margin="0,0,9,0"/>
+         <TextBlock x:Name="RecordLabel" Text="Start dictation" FontSize="15"/>
+        </StackPanel>
+       </Button>
+       <Button x:Name="Cancel" Margin="8,0,0,0" Padding="12,0" Visibility="Collapsed" Content="Cancel" Click="Abort"/>
+      </StackPanel>
+      <TextBlock x:Name="ModelName" Grid.Row="2" HorizontalAlignment="Right" FontFamily="Cascadia Mono, Consolas" FontSize="13" Foreground="#3A6159"/>
+     </Grid>
+    </Border>
+    <Grid Grid.Row="1" Margin="3,0">
+     <TextBlock Text="Dictate in another app" FontSize="15" FontWeight="SemiBold"/>
+     <StackPanel x:Name="Keys" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+    </Grid>
+    <Border Grid.Row="2" Background="White" CornerRadius="17" BorderThickness="1" BorderBrush="#DCE3E1" Margin="0,0,0,6">
+     <Grid Margin="18,6,9,11">
+      <Grid.RowDefinitions><RowDefinition Height="47"/><RowDefinition/><RowDefinition Height="39"/></Grid.RowDefinitions>
+      <TextBlock Text="Latest transcript" FontSize="16" FontWeight="SemiBold"/>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+       <Button x:Name="ClearText" Style="{StaticResource IconButton}" ToolTip="Clear transcript" AutomationProperties.Name="Clear transcript" Content="&#xE74D;" Click="Clear"/>
+       <Button x:Name="CopyText" Click="Copy" Padding="10,0">
+        <StackPanel Orientation="Horizontal">
+         <TextBlock Text="&#xE8C8;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,7,0"/>
+         <TextBlock Text="Copy"/>
+        </StackPanel>
+       </Button>
+      </StackPanel>
+      <TextBlock x:Name="Empty" Grid.Row="1" Foreground="#627572" Margin="0,5,0,0" VerticalAlignment="Top" TextWrapping="Wrap" Text="Your transcript will appear here. You can edit it before copying."/>
+      <TextBox x:Name="Transcript" Grid.Row="1" Margin="-2,3,7,4" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="16" Background="Transparent" BorderThickness="0" IsUndoEnabled="False" AutomationProperties.Name="Latest transcript" TextChanged="TextUpdated"/>
+      <TextBlock x:Name="Status" Grid.Row="2" Foreground="{StaticResource Accent}" TextWrapping="Wrap" Margin="0,0,7,0" AutomationProperties.LiveSetting="Polite"/>
+     </Grid>
+    </Border>
+   </Grid>
+   <Grid x:Name="Preferences" Visibility="Collapsed" Grid.Row="1" Margin="30,0">
+    <StackPanel>
+     <TextBlock Text="Settings" FontSize="25" FontWeight="SemiBold" Margin="0,0,0,18"/>
+     <TextBlock Text="Spoken language"/>
+     <ComboBox x:Name="LanguageList" AutomationProperties.Name="Spoken language" SelectionChanged="Changed"/>
+     <TextBlock Text="On-device model"/>
+     <ComboBox x:Name="ModelList" AutomationProperties.Name="Model" SelectionChanged="Changed"/>
+     <TextBlock Text="Start and stop shortcut"/>
+     <ComboBox x:Name="ShortcutList" AutomationProperties.Name="Keyboard shortcut" SelectionChanged="Changed"/>
+     <CheckBox x:Name="Manual" Content="Review before inserting" Style="{StaticResource Switch}" Click="ChangeMode"/>
+     <TextBlock Text="Keep transcripts here until you copy and paste them yourself." Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+     <TextBlock x:Name="Hint" TextWrapping="Wrap" Margin="0,22,0,0" Foreground="{StaticResource Accent}"/>
+    </StackPanel>
+    <Button HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="0,0,0,10" Content="Done" Background="{StaticResource Accent}" Foreground="White" Padding="24,0" Click="ToggleSettings"/>
+    <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,10" Content="Quit CaretVoice" Padding="12,0" Click="Exit"/>
+   </Grid>
+   <Grid Grid.Row="2" Margin="27,0">
+    <Button x:Name="LanguageButton" HorizontalAlignment="Left" Click="ToggleSettings">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="0,0,8,0" FontSize="16"/>
+      <TextBlock x:Name="LanguageName"/>
+      <TextBlock Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="9,2,0,0" FontSize="11"/>
+     </StackPanel>
+    </Button>
+    <CheckBox x:Name="Floating" HorizontalAlignment="Right" Content="Floating microphone" Style="{StaticResource Switch}" Click="ChangeMode"/>
+   </Grid>
+  </Grid>
+ </Viewbox>
+</Window>

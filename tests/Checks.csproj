@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <OutputType>Exe</OutputType>
+    <DisableWinExeOutputInference>true</DisableWinExeOutputInference>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Speech.cs"/>
+    <Compile Include="../src/Target.cs"/>
+    <PackageReference Include="Whisper.net" Version="1.9.1"/>
+    <PackageReference Include="Whisper.net.Runtime" Version="1.9.1"/>
+  </ItemGroup>
+</Project>

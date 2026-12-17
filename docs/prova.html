@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaretVoice | Offline test</title>
+<style>
+*{box-sizing:border-box}body{max-width:660px;margin:6vh auto;padding:24px;color:#172524;background:#fbfcfc;font:16px/1.5 "Segoe UI",sans-serif}h1{font-size:30px;letter-spacing:-.7px}b{color:#106858}textarea,div[contenteditable]{display:block;width:100%;margin:8px 0 24px;padding:18px;border:1px solid #a2b3ac;background:white;min-height:110px;border-radius:14px;font:inherit}textarea:focus,div:focus{outline:2px solid #106858}output{color:#106858;font-weight:600}small{display:block;color:#526563;margin-top:24px}
+</style>
+<main>
+<b>CaretVoice</b>
+<h1>Try dictation in your browser</h1>
+<p>Click a field, press your shortcut (default <b>Ctrl + Alt + D</b>) and speak. Press it again to insert your words. Try both fields.</p>
+<label>Standard text box<textarea autocomplete="off" spellcheck="false" autofocus></textarea></label>
+<span id="label">Chat editor</span>
+<div contenteditable="true" role="textbox" aria-labelledby="label" spellcheck="false"></div>
+<output aria-live="polite">Waiting for text</output>
+<small>This page works offline. Nothing you type here is submitted. Reload to clear both fields.</small>
+</main>
+<script>
+const fields = [...document.querySelectorAll('textarea,div[contenteditable]')];
+const output = document.querySelector('output');
+window.addEventListener('pageshow', () => {fields[0].value = ''; fields[1].textContent = '';});
+document.addEventListener('input', () => {
+  const count = fields.filter(f => (f.value || f.textContent).trim()).length;
+  output.textContent = count + ' of 2 fields filled';
+});
+</script>
+</html>
