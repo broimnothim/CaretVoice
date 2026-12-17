@@ -71,7 +71,7 @@ Automatic typing leaves your clipboard untouched. Choosing **Copy** uses the Win
 
 ## Build from source
 
-On Windows, install the .NET 8 SDK and use PowerShell with Git and curl available.
+On Windows, install [.NET SDK 8.0.427](https://dotnet.microsoft.com/en-us/download/dotnet/8.0) and use PowerShell with Git and curl available. The [SDK version](global.json) matches the dependencies in the NuGet lock file.
 
 ```powershell
 git clone https://github.com/broimnothim/CaretVoice.git

@@ -32,7 +32,7 @@ La X del pannello lo nasconde e mantiene disponibile la scorciatoia. Per riaprir
 
 ## Compilazione
 
-Su Windows con .NET SDK 8, PowerShell e curl, dalla cartella del progetto esegui
+Su Windows con .NET SDK 8.0.427, PowerShell e curl, dalla cartella del progetto esegui
 
 ```powershell
 .\build.ps1
