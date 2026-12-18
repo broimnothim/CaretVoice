@@ -1,0 +1,44 @@
+name: Windows release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Validate version and test
+        shell: pwsh
+        run: |
+          $version = ([xml](Get-Content src/CaretVoice.csproj -Raw)).Project.PropertyGroup.Version
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Version mismatch" }
+          dotnet run --project tests -c Release
+      - name: Build and verify Windows package
+        shell: pwsh
+        run: |
+          .\build.ps1
+          $app = Resolve-Path dist/CaretVoice-Windows
+          foreach ($model in 'v2','v3') {
+            foreach ($file in 'encoder.int8.onnx','decoder.int8.onnx','joiner.int8.onnx','tokens.txt','README.md') {
+              if (!(Test-Path "$app/models/$model/$file")) { throw "Missing $model/$file" }
+            }
+          }
+          $zip = "CaretVoice-$($env:GITHUB_REF_NAME.Substring(1))-win-x64.zip"
+          [IO.Compression.ZipFile]::CreateFromDirectory($app.Path, "$PWD/$zip", [IO.Compression.CompressionLevel]::Fastest, $true)
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$sha  $zip" | Set-Content "$zip.sha256" -Encoding ascii
+          "ZIP=$zip" >> $env:GITHUB_ENV
+      - name: Publish tagged Windows release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          gh release create $env:GITHUB_REF_NAME $env:ZIP "$env:ZIP.sha256" --verify-tag --title "CaretVoice $env:GITHUB_REF_NAME" --notes-file RELEASE.md

@@ -1,13 +1,14 @@
-# Third-party components
+# Component credits
 
-CaretVoice is distributed under the [MIT license](LICENSE). See [licenses](licenses) for component licenses and notices.
+CaretVoice code is MIT licensed. Model files are separate works.
 
-| Component | Purpose |
-| --- | --- |
-| [OpenAI Whisper](https://github.com/openai/whisper) | Multilingual speech recognition with Base and Small [GGML Q5_1 models](https://huggingface.co/ggerganov/whisper.cpp) |
-| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and [GGML](https://github.com/ggml-org/ggml) | CPU inference |
-| [Whisper.net](https://github.com/sandrohanea/whisper.net) 1.9.1 | .NET bindings and native runtime |
-| [NAudio](https://github.com/naudio/NAudio) Core and WinMM 2.2.1 | Audio recording and WAV decoding |
-| [.NET](https://github.com/dotnet/runtime), [WPF](https://github.com/dotnet/wpf) and Microsoft packages | Runtime and Windows interface |
+NVIDIA Parakeet TDT 0.6B V2 (English) and V3 (25 European languages), copyright NVIDIA, distributed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). ONNX conversion and INT8 quantization by the [sherpa-onnx project](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models). Model weights bundled unchanged from those conversions. Example audio omitted. Model cards are included in each model directory.
 
-The NuGet lock file lists transitive dependencies. The binary package includes runtime notices. Windows supplies the interface fonts.
+- [V2 original](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2)
+- [V3 original](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 1.13.8, Apache 2.0
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime), MIT
+- [NAudio](https://github.com/naudio/NAudio) 2.2.1, MIT
+- .NET 8 and WPF, MIT
+
+See the licenses directory and NuGet lockfile.

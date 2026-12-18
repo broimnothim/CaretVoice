@@ -91,8 +91,8 @@ internal sealed record Target(nint Window, nint Control, string Id)
         var events = new Input[text.Length * 2];
         for (int i = 0; i < text.Length; i++)
         {
-            events[2*i] = new Input { Type = 1, Scan = text[i], Flags = 4 };
-            events[2*i+1] = new Input { Type = 1, Scan = text[i], Flags = 6 };
+            events[2 * i] = new Input { Type = 1, Scan = text[i], Flags = 4 };
+            events[2 * i + 1] = new Input { Type = 1, Scan = text[i], Flags = 6 };
         }
         if (!allowed() || KeysDown() || Window != GetForegroundWindow() || Control != Focus(Window)) return false;
         return SendInput((uint)events.Length, events, Marshal.SizeOf<Input>()) == events.Length;

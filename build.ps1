@@ -1,54 +1,40 @@
 [CmdletBinding()]
 param([string]$Destination = (Join-Path $PSScriptRoot 'dist/CaretVoice-Windows'),
       [string]$ModelCache = (Join-Path $PSScriptRoot '.cache/models'))
-
-$ErrorActionPreference = 'Stop'
-if (Test-Path -LiteralPath $Destination) {
-    throw 'Choose a new output directory with -Destination to avoid mixing releases.'
-}
-$project = Join-Path $PSScriptRoot 'src'
-$publish = Join-Path $project 'bin/Release/net8.0-windows/win-x64'
-$files = @{
-    'ggml-base-q5_1.bin'  = '422F1AE452ADE6F30A004D7E5C6A43195E4433BC370BF23FAC9CC591F01A8898'
-    'ggml-small-q5_1.bin' = 'AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB'
-}
-
+$ErrorActionPreference='Stop'
+if(Test-Path $Destination){throw 'Use a new output directory.'}
+$project=Join-Path $PSScriptRoot 'src'
 dotnet restore $project --locked-mode
-if ($LASTEXITCODE -ne 0) { throw 'NuGet restore failed.' }
-dotnet publish $project -c Release --no-restore -p:DebugType=None
-if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-
-New-Item -ItemType Directory -Force -Path $ModelCache | Out-Null
-foreach ($file in $files.Keys) {
-    $local = Join-Path $ModelCache $file
-    if (!(Test-Path -LiteralPath $local)) {
-        curl.exe -fsSL --retry 2 -o "$local.part" "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$file"
-        if ($LASTEXITCODE -ne 0) { throw "Download failed for $file" }
-        if ((Get-FileHash -LiteralPath "$local.part").Hash -ne $files[$file]) { throw "Invalid digest for $file" }
-        Rename-Item -LiteralPath "$local.part" -NewName $file
+if($LASTEXITCODE){throw 'Restore failed'}
+dotnet publish $project -c Release --no-restore -p:DebugType=None -o $Destination
+if($LASTEXITCODE){throw 'Publish failed'}
+$hashes=@{v2='6FC4426B54AA549A0019B8A75B8DEA59164E71790A37AC56A045AD57F915F714';v3='A2BC508667E1016024D4A335627C1F3D866A0B9E70A2279FED299B18E756E3D1'}
+New-Item -ItemType Directory -Force $ModelCache |Out-Null
+foreach($version in 'v2','v3'){
+    $name="sherpa-onnx-nemo-parakeet-tdt-0.6b-$version-int8"
+    $archive=Join-Path $ModelCache "$version.tar.bz2"
+    if(!(Test-Path $archive)){
+        curl.exe -fsSL --retry 2 -o "$archive.part" "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$name.tar.bz2"
+        if($LASTEXITCODE){throw 'Download failed'}
+        Move-Item -LiteralPath "$archive.part" -Destination $archive
     }
-    if ((Get-FileHash -LiteralPath $local).Hash -ne $files[$file]) { throw "Invalid digest for $file" }
+    if((Get-FileHash $archive).Hash -ne $hashes[$version]){throw 'Wrong model digest'}
+    $dir=New-Item -ItemType Directory -Force "$Destination/models/$version"
+    tar.exe -xf $archive -C $dir.FullName --strip-components 1 "$name/encoder.int8.onnx" "$name/decoder.int8.onnx" "$name/joiner.int8.onnx" "$name/tokens.txt" "$name/README.md"
+    if($LASTEXITCODE){throw 'Model extraction failed'}
 }
-
-New-Item -ItemType Directory -Path $Destination | Out-Null
-New-Item -ItemType Directory -Path "$Destination/models","$Destination/runtimes" | Out-Null
-foreach ($file in $files.Keys) { Copy-Item -LiteralPath (Join-Path $ModelCache $file) -Destination "$Destination/models" }
-Copy-Item -LiteralPath "$publish/publish/CaretVoice.exe" -Destination $Destination
-Copy-Item -LiteralPath "$publish/runtimes/win-x64" -Destination "$Destination/runtimes" -Recurse
-Copy-Item -LiteralPath "$PSScriptRoot/licenses" -Destination $Destination -Recurse
-Copy-Item -LiteralPath "$PSScriptRoot/docs/prova.html" -Destination "$Destination/Test.html"
-foreach ($doc in @('README.txt','THIRD_PARTY.md','LICENSE')) {
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $doc) -Destination $Destination
+Copy-Item "$PSScriptRoot/docs/prova.html" "$Destination/Test.html"
+Copy-Item "$PSScriptRoot/README.txt","$PSScriptRoot/LICENSE","$PSScriptRoot/THIRD_PARTY.md" -Destination $Destination
+$licenses=New-Item -ItemType Directory -Path "$Destination/licenses"
+foreach($license in 'dotnet','NAudio','onnxruntime','sherpa-onnx'){
+    Copy-Item "$PSScriptRoot/licenses/$license.txt" -Destination $licenses.FullName
 }
-$assets = Get-Content -Raw "$project/obj/project.assets.json" | ConvertFrom-Json
-$packages = $assets.packageFolders.PSObject.Properties.Name | Select-Object -First 1
-$version = ($assets.project.frameworks.PSObject.Properties.Value.downloadDependencies |
-    Where-Object name -eq 'Microsoft.NETCore.App.Runtime.win-x64' | Select-Object -First 1).version
-if ($version -match '(\d+\.\d+\.\d+)') {
-    $runtime = $Matches[1]
-} else {
-    $runtime = (Get-Content -Raw "$publish/CaretVoice.runtimeconfig.json" | ConvertFrom-Json).runtimeOptions.includedFrameworks |
-        Where-Object name -eq 'Microsoft.NETCore.App' | Select-Object -ExpandProperty version
+$assets=Get-Content "$project/obj/project.assets.json" -Raw | ConvertFrom-Json
+$packages=$assets.packageFolders.psobject.Properties.Name | Select-Object -First 1
+foreach($runtime in 'microsoft.netcore.app.runtime.win-x64','microsoft.windowsdesktop.app.runtime.win-x64'){
+    $version=($assets.project.frameworks.psobject.Properties.Value.downloadDependencies | Where-Object name -eq $runtime | Select-Object -First 1).version
+    if($version -match '\d+\.\d+\.\d+'){
+        $notice=Join-Path $packages "$runtime/$($Matches[0])/THIRD-PARTY-NOTICES.TXT"
+        if(Test-Path $notice){Copy-Item $notice "$licenses/$runtime-notices.txt"}
+    }
 }
-Copy-Item -LiteralPath "$packages/microsoft.netcore.app.runtime.win-x64/$runtime/THIRD-PARTY-NOTICES.TXT" -Destination "$Destination/licenses"
-Write-Host "Ready: $Destination"

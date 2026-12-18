@@ -26,6 +26,29 @@ static class Program
         Array.Fill<byte>(pcm, 42);
         Check(Speech.Samples(pcm).Length == 17600, "Short utterance padded");
         Check(Speech.Samples(pcm[..800]).Length == 0, "Too short");
+        var detector=new PauseDetector();
+        for(int i=0;i<60;i++)detector.Observe(.001);
+        Check(!detector.Ready,"No finish before speech");
+        for(int i=0;i<16;i++)detector.Observe(.05);
+        for(int i=0;i<39;i++)detector.Observe(.002);
+        Check(!detector.Ready,"Short pause");
+        detector.Observe(.001);
+        Check(detector.Ready,"Two-second endpoint");
+        var noise=new float[32000];double raw=0,clean=0;
+        var random=new Random(42);
+        for(int i=0;i<noise.Length;i++){noise[i]=(float)(.02*(random.NextDouble()-.5)+.01*Math.Sin(i*2*Math.PI*60/16000));raw+=noise[i]*noise[i];}
+        var background = new byte[noise.Length * 2];
+        for (int i = 0; i < noise.Length; i++)
+            BitConverter.TryWriteBytes(background.AsSpan(2 * i), (short)(noise[i] * 32767));
+        Check(Speech.Samples(background).Length != 0, "Control with noise reduction disabled");
+        Check(Speech.Samples(background, true).Length == 0, "Steady background skipped before decoding");
+        Check(Speech.Samples(background[..16000], true).Length == 0, "Padding excluded from noise estimate");
+        for (int i = 9000; i < 16000; i++)
+            BitConverter.TryWriteBytes(background.AsSpan(2 * i), (short)(noise[i] * 32767 + 2000 * Math.Sin(.16 * i)));
+        Check(Speech.Samples(background, true).Length == noise.Length, "Foreground retained over noise");
+        NoiseReducer.Apply(noise, noise.Length);foreach(var x in noise)clean+=x*x;
+        Console.WriteLine($"Stationary noise reduction {10*Math.Log10(raw/clean):F1} dB");
+        Check(clean<raw*.6,"Stationary noise attenuated");
         if (args.Length == 1 && args[0] == "--input")
         {
             using var form = new Form { Text = "CaretVoice · Local test", TopMost = true };
@@ -69,16 +92,19 @@ static class Program
             };
             Application.Run(form);
         }
-        else if (args.Length == 2)
+        else if (args.Length == 3)
         {
-            using var speech = new Speech();
-            foreach (var model in Model.All)
-            {
-                var timer = Stopwatch.StartNew();
-                var result = speech.Recognize(File.ReadAllBytes(args[1]), args[0], model, "it", CancellationToken.None)
-                    .GetAwaiter().GetResult();
-                Console.WriteLine($"{model.FileName} {timer.Elapsed.TotalSeconds:F2}s  {result}");
-                Check(result.Contains("stazione", StringComparison.OrdinalIgnoreCase), "Italian speech");
+            using var speech=new Speech();
+            foreach (var model in Model.All){
+                var audio=File.ReadAllBytes(args[model==Model.All[0]?1:2]);
+                var timer=Stopwatch.StartNew();
+                string lang=model==Model.All[0]?"en":"it";
+                var part=speech.Recognize(audio[..Math.Min(audio.Length,80000)],args[0],model,lang,CancellationToken.None,true,true).GetAwaiter().GetResult();
+                Console.WriteLine($"{model.Folder} first preview {timer.Elapsed.TotalSeconds:F2}s  {part}");
+                timer.Restart();
+                var result=speech.Recognize(audio,args[0],model,lang,CancellationToken.None,true).GetAwaiter().GetResult();
+                Console.WriteLine($"{model.Folder} warm {timer.Elapsed.TotalSeconds:F2}s  {result}");
+                Check(result.Contains(lang=="it"?"stazione":"station",StringComparison.OrdinalIgnoreCase),lang+" speech");
             }
         }
     }

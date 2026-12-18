@@ -72,6 +72,11 @@ public partial class Pill : Window
         state = phase;
     }
 
+    internal void PreviewText(string text)
+    {
+        LiveText.Text = text.Length > 85 ? "…" + text[^85..] : text;
+        LiveBox.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
     internal void Meter(string stamp, float peak)
     {
         if (state == 1) Caption.Text = stamp;

@@ -1,89 +1,91 @@
 using System;
 using System.IO;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
-using Whisper.net;
+using SherpaOnnx;
 
 namespace CaretVoice;
 
-internal record Model(string FileName, string Digest)
+internal record Model(string Folder)
 {
-    internal static readonly Model[] All = [
-        new("ggml-base-q5_1.bin", "422F1AE452ADE6F30A004D7E5C6A43195E4433BC370BF23FAC9CC591F01A8898"),
-        new("ggml-small-q5_1.bin", "AE85E4A935D7A567BD102FE55AFC16BB595BDB618E11B2FC7591BC08120411BB")
-    ];
-
-    public void Verify(string file)
-    {
-        using var stream = File.OpenRead(file);
-        if (Convert.ToHexString(SHA256.HashData(stream)) != Digest)
-            throw new InvalidDataException("The model file is damaged. Extract the full package again.");
-    }
+    internal static readonly Model[] All = [new("v2"), new("v3")];
+    public string FileName => Path.Combine(Folder, "encoder.int8.onnx");
 }
 
 internal sealed class Speech : IDisposable
 {
-    private WhisperFactory? factory;
+    private OfflineRecognizer? recognizer;
     private string? loaded;
 
     public static string Clean(string text) =>
         Regex.Replace(text, @"[\s\p{Cc}]+", " ").Trim();
 
-    internal static float[] Samples(byte[] pcm)
+    internal static float[] Samples(byte[] pcm, bool denoise = false)
     {
         int n = pcm.Length / 2;
         if (n < 6400) return [];
         float[] samples = new float[Math.Max(n, 17600)];
+        for (int i = 0; i < n; i++)
+            samples[i] = BitConverter.ToInt16(pcm, i * 2) / 32768f;
+
+        if (denoise) NoiseReducer.Apply(samples, n);
         double energy = 0;
         int active = 0;
         for (int i = 0; i < n; i++)
         {
-            float value = BitConverter.ToInt16(pcm, i * 2) / 32768f;
-            samples[i] = value;
-            energy += value * value;
+            energy += samples[i] * samples[i];
             if (i % 320 == 319)
             {
-                if (energy / 320 > 0.000009) active++;
+                if (energy / 320 > 0.000009 && ++active >= 6) return samples;
                 energy = 0;
             }
         }
-        return active >= 6 ? samples : [];
+        Array.Clear(samples);
+        return [];
     }
 
-    public async Task<string> Recognize(byte[] pcm, string directory, Model model, string language, CancellationToken token)
+    public void Prepare(string directory, Model model)
     {
-        var samples = Samples(pcm);
-        if (samples.Length == 0) return "";
-        var path = Path.Combine(directory, model.FileName);
-        if (factory == null || loaded != path)
+        string root = Path.Combine(directory, model.Folder);
+        if (recognizer == null || loaded != root)
         {
             Dispose();
-            model.Verify(path);
-            token.ThrowIfCancellationRequested();
-            factory = WhisperFactory.FromPath(path);
-            loaded = path;
+            string FileFor(string name)
+            {
+                var path = Path.Combine(root, name);
+                if (!File.Exists(path)) throw new InvalidDataException("Model files missing. Extract the complete package.");
+                return path;
+            }
+            var cfg = new OfflineRecognizerConfig();
+            cfg.ModelConfig.Transducer.Encoder = FileFor("encoder.int8.onnx");
+            cfg.ModelConfig.Transducer.Decoder = FileFor("decoder.int8.onnx");
+            cfg.ModelConfig.Transducer.Joiner = FileFor("joiner.int8.onnx");
+            cfg.ModelConfig.Tokens = FileFor("tokens.txt");
+            cfg.ModelConfig.Provider = "cpu";
+            cfg.ModelConfig.ModelType = "nemo_transducer";
+            cfg.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount - 1, 1, 4);
+            cfg.DecodingMethod = "greedy_search";
+            recognizer = new OfflineRecognizer(cfg);
+            loaded = root;
         }
-        var builder = factory.CreateBuilder().WithNoContext()
-            .WithAudioContextSize(Math.Clamp(samples.Length / 320 + 160, 400, 1500))
-            .WithThreads(Math.Clamp(Environment.ProcessorCount - 1, 1, 6))
-            .WithTemperature(0).WithTemperatureInc(0);
-        if (language == "auto") builder.WithLanguageDetection();
-        else builder.WithLanguage(language);
-        using var processor = builder.Build();
-        var result = new StringBuilder();
-        await foreach (var segment in processor.ProcessAsync(samples, token))
-            result.Append(segment.Text).Append(' ');
-        token.ThrowIfCancellationRequested();
-        return Clean(result.ToString());
     }
-
-    public void Dispose()
+    public Task<string> Recognize(byte[] pcm, string directory, Model model, string language, CancellationToken token, bool denoise = false, bool preview = false)
     {
-        factory?.Dispose();
-        factory = null;
-        loaded = null;
+        token.ThrowIfCancellationRequested();
+        var samples = Samples(pcm, denoise);
+        if (samples.Length == 0) return Task.FromResult("");
+        try
+        {
+            Prepare(directory, model);
+            token.ThrowIfCancellationRequested();
+            using var stream = recognizer!.CreateStream();
+            stream.AcceptWaveform(16000, samples);
+            recognizer.Decode(stream);
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(Clean(stream.Result.Text));
+        }
+        finally { Array.Clear(samples); }
     }
+    public void Dispose() { recognizer?.Dispose(); recognizer = null; loaded = null; }
 }

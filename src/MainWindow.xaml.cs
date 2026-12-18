@@ -26,11 +26,53 @@ public partial class MainWindow : Window
     private readonly Forms.NotifyIcon tray = new();
     private readonly EventWaitHandle showSignal = new(false, EventResetMode.AutoReset, @"Local\CaretVoice.Show");
     private readonly string models = Path.Combine(AppContext.BaseDirectory, "models");
-    private readonly string[] languages = ["Italian", "Auto-detect", "English", "Spanish", "French", "German", "Portuguese"];
+    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian"];
     private nint handle;
     private bool ready, registered, closing, external, pending, inserting;
     private int phase;
     private Recorder? recorder;
+    private Task loading = Task.CompletedTask;
+    private int loadVersion;
+    private void Preload()
+    {
+        var model = Model.All[settings.ModelIndex];
+        int request = ++loadVersion;
+        var prior = loading;
+        loading = LoadAsync();
+        async Task LoadAsync()
+        {
+            try
+            {
+                if (phase == 0) Headline.Text = "Loading Parakeet…";
+                await prior;
+                if (closing || request != loadVersion) return;
+                await Task.Run(() => speech.Prepare(models, model));
+                if (!closing && request == loadVersion && phase == 0) Headline.Text = "Ready to dictate";
+            }
+            catch (Exception) { if (!closing && request == loadVersion) { Headline.Text = "Model unavailable"; Hint.Text = Status.Text = "Check the models folder and Visual C++ x64 runtime."; } }
+        }
+    }
+    private Task previewTask = Task.CompletedTask;
+    private CancellationTokenSource? previewCancel;
+    private string before = "";
+    private double nextPreview;
+    private bool heard;
+    private async Task PreviewAsync(byte[] buffer, CancellationToken cancel)
+    {
+        try
+        {
+            string lang = Settings.Languages[settings.Language];
+            bool filter = settings.ReduceNoise;
+            var text = await Task.Run(() => speech.Recognize(buffer, models, Model.All[settings.ModelIndex], lang, cancel, filter, true));
+            if (!closing && phase == 1 && !cancel.IsCancellationRequested && text.Length > 0)
+            {
+                Transcript.Text = text; Transcript.ScrollToEnd(); pill.PreviewText(text);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception) { if (phase == 1) Status.Text = "Live preview unavailable. Final transcription will still run."; }
+        finally { Array.Clear(buffer); }
+    }
     private CancellationTokenSource? job;
     private Task<Target?>? target;
     private nint origin, initialControl;
@@ -45,11 +87,12 @@ public partial class MainWindow : Window
         Width *= scale;
         LanguageList.ItemsSource = languages;
         LanguageList.SelectedIndex = settings.Language;
-        ModelList.ItemsSource = new[] { "Whisper Base   ·   Faster", "Whisper Small   ·   More accurate" };
-        ModelList.SelectedIndex = settings.ModelIndex;
+        settings.ModelIndex = settings.Language == 2 ? 0 : 1;
+        EngineLabel.Text = settings.ModelIndex == 0 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages";
         ShortcutList.ItemsSource = Settings.Shortcuts;
         ShortcutList.SelectedIndex = settings.Shortcut;
         Floating.IsChecked = settings.Floating;
+        Live.IsChecked = settings.Live; Noise.IsChecked = settings.ReduceNoise; AutoStop.IsChecked = settings.AutoStop;
         Manual.IsChecked = settings.Review;
         pill.Toggle += () => { if (pending) InsertAgain(); else Toggle(); };
         pill.Abort += () => { if (pending) ResetPending(); else CancelJob(); };
@@ -62,7 +105,7 @@ public partial class MainWindow : Window
             SetupTray();
             Configure();
             SetPhase(0);
-            timer.Start();
+            timer.Start(); Preload();
         };
         Closing += (_, e) =>
         {
@@ -88,10 +131,13 @@ public partial class MainWindow : Window
         registered = RegisterHotKey(handle, 1, settings.Shortcut == 2 ? 0x4006u : 0x4003u, key);
         Keys.Children.Clear();
         foreach (var part in Settings.Shortcuts[settings.Shortcut].Split(" + "))
-            Keys.Children.Add(new Border { Style = (Style)FindResource("Keycap"),
-                Child = new TextBlock { Text = part, FontWeight = FontWeights.SemiBold, FontSize = 13 } });
+            Keys.Children.Add(new Border
+            {
+                Style = (Style)FindResource("Keycap"),
+                Child = new TextBlock { Text = part, FontWeight = FontWeights.SemiBold, FontSize = 13 }
+            });
         LanguageName.Text = languages[settings.Language];
-        ModelName.Text = settings.ModelIndex == 0 ? "Whisper Base" : "Whisper Small";
+        ModelName.Text = settings.ModelIndex == 0 ? "Parakeet V2" : "Parakeet V3";
         string info = settings.Review ? "Review mode is on. Use Copy to move your text to another app." :
             "Click where you want to type. CaretVoice won’t press Enter.";
         if (!registered) info = "This shortcut is in use. Choose another one in Settings.";
@@ -137,12 +183,16 @@ public partial class MainWindow : Window
             recorder = new Recorder();
             recorder.Start();
             job = new CancellationTokenSource();
+            before = Transcript.Text; nextPreview = 1.35; heard = false;
+            previewCancel = CancellationTokenSource.CreateLinkedTokenSource(job.Token);
             elapsed.Restart();
             ShowHome();
             SetPhase(1);
             Status.Text = external ? (origin == 0 ? "Click where you want to type, then tap Stop on the floating mic." :
                 "Stop dictation to insert text at the cursor.") :
                 "Stop recording to see your transcript here.";
+            if (settings.Live) { Transcript.Clear(); Status.Text = external ? "Live preview · Stop to insert the final text." : "Live preview · Stop to review the final text."; }
+            if (settings.AutoStop) Status.Text = "Auto-stop is on · Pause for two seconds to finish.";
         }
         catch (Exception)
         {
@@ -213,6 +263,7 @@ public partial class MainWindow : Window
         if (phase != 1 || job == null || recorder == null) return;
         var token = job.Token;
         RememberDestination();
+        previewCancel?.Cancel();
         SetPhase(2);
         Status.Text = "Transcribing on your device…";
         string message = "Dictation canceled.";
@@ -227,9 +278,12 @@ public partial class MainWindow : Window
                 pcm = await active.Stop();
             }
             token.ThrowIfCancellationRequested();
+            await previewTask;
+            token.ThrowIfCancellationRequested();
+            await loading; token.ThrowIfCancellationRequested();
             var model = Model.All[settings.ModelIndex];
             string language = Settings.Languages[settings.Language];
-            var result = await Task.Run(() => speech.Recognize(pcm, models, model, language, token), token);
+            var result = await Task.Run(() => speech.Recognize(pcm, models, model, language, token, settings.ReduceNoise), token);
             token.ThrowIfCancellationRequested();
             if (result.Length == 0)
             {
@@ -245,6 +299,7 @@ public partial class MainWindow : Window
                     field = await Target.Capture(origin);
                 bool sent = field != null && await field.Write(result, () => !token.IsCancellationRequested);
                 token.ThrowIfCancellationRequested();
+                before = result;
                 Transcript.Text = result;
                 Transcript.ScrollToHome();
                 reveal = !external;
@@ -265,6 +320,11 @@ public partial class MainWindow : Window
         }
         finally
         {
+            await previewTask;
+            previewCancel?.Dispose(); previewCancel = null;
+            pill.PreviewText("");
+            if (!closing && settings.Live && Transcript.Text != before) Transcript.Text = before;
+            before = "";
             if (pcm != null) Array.Clear(pcm);
             job.Dispose();
             job = null;
@@ -331,7 +391,16 @@ public partial class MainWindow : Window
             var stamp = time.ToString(@"mm\:ss");
             Headline.Text = "Listening   " + stamp;
             pill.Meter(stamp, recorder?.Level ?? 0);
-            if (time.TotalSeconds >= Recorder.LimitSeconds || recorder?.Ended == true) Finish();
+            if (time.TotalSeconds >= Recorder.LimitSeconds || recorder?.Ended == true || (settings.AutoStop && recorder?.Paused == true)) { Finish(); return; }
+            if (recorder != null && settings.Live && previewCancel != null)
+            {
+                heard |= recorder.Level > .008f;
+                if (heard && loading.IsCompleted && time.TotalSeconds >= nextPreview && previewTask.IsCompleted)
+                {
+                    heard = false; nextPreview = time.TotalSeconds + 1.6;
+                    previewTask = PreviewAsync(recorder.Snapshot(9), previewCancel.Token);
+                }
+            }
         }
     }
 
@@ -344,14 +413,18 @@ public partial class MainWindow : Window
     private void Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!ready) return;
+        var old = settings.ModelIndex;
         settings.Language = LanguageList.SelectedIndex;
-        settings.ModelIndex = ModelList.SelectedIndex;
+        settings.ModelIndex = settings.Language == 2 ? 0 : 1;
+        EngineLabel.Text = settings.ModelIndex == 0 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages";
+        if (old != settings.ModelIndex) Preload();
         settings.Shortcut = ShortcutList.SelectedIndex;
         Save();
     }
 
     private void ChangeMode(object sender, RoutedEventArgs e)
     {
+        settings.Live = Live.IsChecked == true; settings.ReduceNoise = Noise.IsChecked == true; settings.AutoStop = AutoStop.IsChecked == true;
         settings.Review = Manual.IsChecked == true;
         settings.Floating = Floating.IsChecked == true;
         Save();
@@ -378,20 +451,63 @@ public partial class MainWindow : Window
         Status.Text = "Transcript cleared.";
     }
 
+    private void SettingsClick(object sender, RoutedEventArgs e)
+    {
+        if (phase == 0) ChangePage(true);
+    }
+    private void HomeClick(object sender, RoutedEventArgs e) => ShowHome();
+
     private void ToggleSettings(object sender, RoutedEventArgs e)
     {
-        if (Preferences.IsVisible) ShowHome();
-        else
-        {
-            Home.Visibility = Visibility.Collapsed;
-            Preferences.Visibility = Visibility.Visible;
-        }
+        ChangePage(Preferences.Visibility != Visibility.Visible);
     }
 
-    private void ShowHome()
+    private void ShowHome() => ChangePage(false);
+
+    private void ChangePage(bool settingsPage)
     {
-        Home.Visibility = Visibility.Visible;
-        Preferences.Visibility = Visibility.Collapsed;
+        if (settingsPage && phase != 0) return;
+        var target = settingsPage ? 110d : 0d;
+        if (SystemParameters.ClientAreaAnimation && IsVisible)
+        {
+            var slide = new System.Windows.Media.Animation.DoubleAnimation(target, TimeSpan.FromMilliseconds(205))
+            {
+                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = .25, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
+            };
+            ThumbSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide);
+        }
+        else ThumbSlide.X = target;
+        Options.Foreground = (System.Windows.Media.Brush)FindResource(settingsPage ? "Ink" : "Muted");
+        HomeTab.Foreground = (System.Windows.Media.Brush)FindResource(settingsPage ? "Muted" : "Ink");
+        Home.Visibility = settingsPage ? Visibility.Collapsed : Visibility.Visible;
+        Preferences.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal async Task RenderPreview()
+    {
+        var root = (FrameworkElement)Content;
+        ModelName.Text = settings.ModelIndex == 0 ? "Parakeet V2" : "Parakeet V3"; LanguageName.Text = languages[settings.Language];
+        foreach (string value in new[] { "Ctrl", "Alt", "D" })
+            Keys.Children.Add(new Border { Style = (Style)FindResource("Keycap"), Child = new TextBlock { Text = value, FontSize = 13, FontWeight = FontWeights.SemiBold } });
+        Hint.Text = Status.Text = "Click where you want to type. CaretVoice won’t press Enter.";
+        SetPhase(0);
+        Live.IsChecked = true; Noise.IsChecked = false;
+        if (Live.IsChecked != true || Noise.IsChecked != false) throw new InvalidOperationException();
+        foreach (bool prefs in new[] { false, true })
+        {
+            ChangePage(prefs);
+            root.Measure(new Size(578, 684)); root.Arrange(new Rect(0, 0, 578, 684)); root.UpdateLayout();
+            await Task.Delay(260);
+            root.UpdateLayout();
+            if (prefs && Noise.TranslatePoint(new Point(), Preferences).Y - Live.TranslatePoint(new Point(), Preferences).Y < 60)
+                throw new InvalidOperationException("Overlapping settings");
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(578, 684, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bmp.Render(root);
+            using var file = File.Create(prefs ? "settings.png" : "home.png");
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp)); enc.Save(file);
+        }
+        tray.Dispose(); showSignal.Dispose();
     }
 
     private void OpenPanel()
@@ -419,7 +535,7 @@ public partial class MainWindow : Window
         if (registered) UnregisterHotKey(handle, 1);
         job?.Cancel();
         recorder?.Dispose();
-        if (phase != 2) speech.Dispose();
+        if (phase != 2 && loading.IsCompleted && previewTask.IsCompleted) speech.Dispose();
         tray.Visible = false;
         tray.Dispose();
         showSignal.Dispose();

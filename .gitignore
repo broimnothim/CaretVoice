@@ -5,6 +5,9 @@
 *.bin
 *.wav
 *.raw
+*.pcm
+*.onnx
+*.tar.bz2
 *.zip
 dist/
 .cache/

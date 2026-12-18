@@ -1,23 +1,9 @@
-CaretVoice 0.3.0  /  Windows 11 x64
+CaretVoice 0.5.0 / Windows x64
 
-Extract the entire folder and open CaretVoice.exe. Keep models and runtimes next to it.
-Open Settings and select the language you speak under Spoken language.
-The controls stay in English regardless of the language you dictate in.
+Extract the complete folder and start CaretVoice.exe. Keep the models folder next to it.
+Select English for NVIDIA Parakeet TDT 0.6B V2. All other language choices use V3, which automatically recognizes 25 European languages. Choosing a non-English language does not force that language. The first model load can take several seconds. Wait for Ready to dictate.
 
-1. Click where you want to type. Try Test.html for an offline practice page.
-2. Press your shortcut (Ctrl + Alt + D by default) or click the floating microphone.
-3. Speak, then press the shortcut again or click the square to stop.
-4. Check your text before sending. CaretVoice never presses Enter.
-
-If Insert appears, click the field you want, then click Insert on the floating toolbar.
-You can also edit your latest transcript and use Copy in the main window.
-Drag anywhere on the floating microphone to move it. Click X while recording to cancel.
-Dictation stops automatically after two minutes.
-
-The main window closes to the system tray. Right-click its tray icon and choose Quit to exit.
-For manual review, turn on Review before inserting. For faster processing, try Whisper Base.
-If the microphone is unavailable, check Windows permissions for desktop apps and your default input.
-
-Requires Windows 11 x64 with AVX2, FMA, F16C and the x64 Visual C++ Redistributable for VS 2022
-or newer. This build is unsigned. Speech is processed locally without an account or API key.
-Other apps may store or sync the text you insert. Check names, times and numbers carefully.
+Click a text field, press Ctrl + Alt + D (or your saved shortcut) and speak. Press again to finish. You can also use the floating microphone.
+Live captions shows a rolling draft of the last nine seconds. Noise reduction attenuates stationary sounds. These switches are independent.
+Auto-stop ends recording after about two seconds of silence following speech. Background noise may prevent this. Review mode keeps the final text in CaretVoice. Otherwise the app tries to type the finished transcript once. Check it before sending.
+Open Test.html for offline practice. The app does not send audio to the cloud. Settings are stored in the local CaretVoice profile.

@@ -20,4 +20,4 @@ Build on Windows with the .NET 8 SDK and follow the [build instructions](README.
 
 Run the [automated checks](README.md#run-the-checks). For changes to input handling, also verify cancellation, a focus change, selection replacement, protected fields with dummy data, and that Enter is never sent. For packaging changes, extract the archive to a clean folder and test with the network disconnected.
 
-For a model integration test, provide a 16 kHz mono signed 16-bit little-endian PCM file containing the Italian word “stazione” and run `dotnet run --project tests -c Release -- .\.cache\models .\stazione.raw`. The runner checks both models. Keep that sample outside the repository.
+For a model integration test, prepare two 16 kHz mono signed 16-bit little-endian PCM clips. Include “station” in the English clip and “stazione” in the Italian clip. Run `dotnet run --project tests -c Release -- .\dist\CaretVoice-Windows\models .\english.raw .\italian.raw`. Keep both samples outside the repository.

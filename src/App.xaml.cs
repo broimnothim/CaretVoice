@@ -20,6 +20,10 @@ public partial class App : Application
             ConvertFile(e.Args[1]);
             return;
         }
+        if (e.Args.Length == 1 && e.Args[0] == "--preview")
+        {
+            Preview(); return;
+        }
         single = new Mutex(true, @"Local\CaretVoice.SingleInstance", out var first);
         if (!first)
         {
@@ -32,6 +36,12 @@ public partial class App : Application
         var main = new MainWindow();
         MainWindow = main;
         main.Show();
+    }
+
+    private async void Preview()
+    {
+        try { await new MainWindow().RenderPreview(); Shutdown(0); }
+        catch (Exception ex) { Console.Error.WriteLine(ex); Shutdown(1); }
     }
 
     private async void ConvertFile(string file)
@@ -48,7 +58,7 @@ public partial class App : Application
             using var speech = new Speech();
             var options = Settings.Load();
             var text = await speech.Recognize(audio, Path.Combine(AppContext.BaseDirectory, "models"),
-                Model.All[options.ModelIndex], Settings.Languages[options.Language], CancellationToken.None);
+                Model.All[options.Language == 2 ? 0 : 1], Settings.Languages[options.Language], CancellationToken.None, options.ReduceNoise);
             using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
             output.WriteLine(text);
             Shutdown(text == "" ? 2 : 0);
