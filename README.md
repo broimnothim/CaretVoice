@@ -11,7 +11,7 @@ CaretVoice types at the cursor and leaves the message for you to send.
 
 [**Download for Windows x64**](https://github.com/broimnothim/CaretVoice/releases/download/v0.3.0/CaretVoice-0.3.0-win-x64.zip) · [Release notes](https://github.com/broimnothim/CaretVoice/releases) · [Italiano](README.it.md)
 
-[![Windows checks](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml/badge.svg)](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml)
+[![Watch the 20-second demo](docs/CaretVoice-demo.gif)](docs/CaretVoice.mp4)`r`n`r`n[Download the full MP4 demo](https://github.com/broimnothim/CaretVoice/raw/refs/heads/main/docs/CaretVoice.mp4) · Animated demo with synthetic speech and a real CaretVoice transcript; processing time shortened.`r`n`r`nMusic: Sascha Ende, “Happy Beats / Business Moves, Vol. 12” (excerpt), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).`r`n`r`n[![Windows checks](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml/badge.svg)](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml)
 [![License](https://img.shields.io/badge/license-MIT-106858)](LICENSE)
 
 <img src="docs/home.png" width="444" alt="CaretVoice ready to dictate, with the global shortcut and editable transcript">
