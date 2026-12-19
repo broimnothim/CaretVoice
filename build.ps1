@@ -38,3 +38,29 @@ foreach($runtime in 'microsoft.netcore.app.runtime.win-x64','microsoft.windowsde
         if(Test-Path $notice){Copy-Item $notice "$licenses/$runtime-notices.txt"}
     }
 }
+$extra=Join-Path $Destination 'models/ultra'
+New-Item -ItemType Directory -Force $extra|Out-Null
+$ultra='https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8/resolve/f7bc472677ff70be95cdb0ef9df509fee6f5ec0b'
+$files=@{
+'encoder.int8.onnx'='8bd3b8dc07056def6dfd19910e9f90c9e1a4e7e20901f58bdfe2a570a8081a2a'
+'decoder.int8.onnx'='94373c6405c8149d1c9d1e9862514e0e3e88dab1c7de18fac9d5df9c6ba5efdd'
+'joiner.int8.onnx'='8a71aaccfdba3d451775507a889afd2257d2e754463fd81095a8c8f290f924c2'
+'tokens.txt'='d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d'
+}
+function Get-ExtraModelFile($url,$file,$hash){
+ if(!(Test-Path $file)){
+  curl.exe -fsSL --retry 3 "$url" -o "$file.part"
+  if($LASTEXITCODE -or (Get-FileHash "$file.part").Hash -ne $hash){throw "Download or checksum failed for $file"}
+  Move-Item "$file.part" $file
+ }
+ if((Get-FileHash $file).Hash -ne $hash){throw "Invalid checksum for $file"}
+}
+foreach($file in $files.Keys){
+ Get-ExtraModelFile "$ultra/$file" "$ModelCache/ultra-$file" $files[$file]
+ Copy-Item "$ModelCache/ultra-$file" "$extra/$file"
+}
+$bn='sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09'
+Get-ExtraModelFile "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$bn.tar.bz2" "$ModelCache/bn.tar.bz2" '1BC89D81EE33BA7DDEF8454736AEEB55E3CC1593274272485C6DA342202B4B18'
+$bnDir=New-Item -ItemType Directory -Force "$Destination/models/bn"
+tar.exe -xf "$ModelCache/bn.tar.bz2" -C $bnDir.FullName --strip-components 1 "$bn/encoder.onnx" "$bn/decoder.onnx" "$bn/joiner.onnx" "$bn/tokens.txt" "$bn/README.md"
+if($LASTEXITCODE){throw 'Bangla model extraction failed'}

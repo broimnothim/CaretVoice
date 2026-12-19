@@ -12,3 +12,6 @@ NVIDIA Parakeet TDT 0.6B V2 (English) and V3 (25 European languages), copyright 
 - .NET 8 and WPF, MIT
 
 See the licenses directory and NuGet lockfile.
+
+- [Moondream Parakeet Ultra](https://huggingface.co/moondream/parakeet-ultra) based on NVIDIA Parakeet V3. [INT8 conversion by leogaudin](https://huggingface.co/leogaudin/sherpa-onnx-nemo-parakeet-ultra-int8), CC BY 4.0.
+- [Alpha Cephei Vosk Bengali](https://huggingface.co/alphacep/vosk-model-small-streaming-bn), Apache 2.0 (license text in licenses/sherpa-onnx.txt). The bundled streaming Zipformer ONNX files are the sherpa-onnx export listed in its [ASR model archive](https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models); the bundled model README identifies the source model. Parakeet Ultra is an optional model pack supplied separately in the release.

@@ -92,10 +92,23 @@ static class Program
             };
             Application.Run(form);
         }
+        else if (args.Length == 4 && args[0]=="--extended")
+        {
+            Check(Model.Select("bn",true)==3 && Model.Select("en",false)==0 && Model.Select("it",true)==2, "model selection");
+            using var speech=new Speech();
+            foreach(var index in new[]{3,2,3})
+            {
+                var buffer = File.ReadAllBytes(index==2?args[2]:args[3]);
+                if(index==3) buffer=buffer[44..];
+                var text=speech.Recognize(buffer,args[1],Model.All[index],index==2?"it":"bn",CancellationToken.None,true).Result;
+                Console.WriteLine(text);
+                Check(index==2?text.Contains("stazione"):System.Text.RegularExpressions.Regex.IsMatch(text,@"[\u0980-\u09FF]{3}"),"decode "+Model.All[index].Title);
+            }
+        }
         else if (args.Length == 3)
         {
             using var speech=new Speech();
-            foreach (var model in Model.All){
+            foreach (var model in Model.All[..2]){
                 var audio=File.ReadAllBytes(args[model==Model.All[0]?1:2]);
                 var timer=Stopwatch.StartNew();
                 string lang=model==Model.All[0]?"en":"it";

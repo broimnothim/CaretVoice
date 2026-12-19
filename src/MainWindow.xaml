@@ -91,7 +91,7 @@
     <Border Background="#1B1F28" CornerRadius="18" Padding="18,5" BorderThickness="1" BorderBrush="#303540">
      <UniformGrid Rows="3" Columns="1">
       <Grid><TextBlock Text="Spoken language" FontWeight="SemiBold"/><ComboBox x:Name="LanguageList" AutomationProperties.Name="Spoken language" Width="277" HorizontalAlignment="Right" SelectionChanged="Changed"/></Grid>
-      <Grid><TextBlock Text="On-device model" FontWeight="SemiBold"/><TextBlock x:Name="EngineLabel" Width="265" HorizontalAlignment="Right" Foreground="{StaticResource Accent}" FontWeight="SemiBold"/></Grid>
+      <Grid><TextBlock Text="On-device model" FontWeight="SemiBold"/><ComboBox x:Name="EngineList" AutomationProperties.Name="On-device model" Width="277" HorizontalAlignment="Right" SelectionChanged="EngineChanged"/></Grid>
       <Grid><TextBlock Text="Keyboard shortcut" FontWeight="SemiBold"/><ComboBox x:Name="ShortcutList" AutomationProperties.Name="Keyboard shortcut" Width="277" HorizontalAlignment="Right" SelectionChanged="Changed"/></Grid>
      </UniformGrid>
     </Border>

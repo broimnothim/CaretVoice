@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private readonly Forms.NotifyIcon tray = new();
     private readonly EventWaitHandle showSignal = new(false, EventResetMode.AutoReset, @"Local\CaretVoice.Show");
     private readonly string models = Path.Combine(AppContext.BaseDirectory, "models");
-    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian"];
+    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian", "Bangla (Bengali)"];
     private nint handle;
     private bool ready, registered, closing, external, pending, inserting;
     private int phase;
@@ -43,7 +43,7 @@ public partial class MainWindow : Window
         {
             try
             {
-                if (phase == 0) Headline.Text = "Loading Parakeet…";
+                if (phase == 0) Headline.Text = $"Loading {model.Title}…";
                 await prior;
                 if (closing || request != loadVersion) return;
                 await Task.Run(() => speech.Prepare(models, model));
@@ -87,8 +87,7 @@ public partial class MainWindow : Window
         Width *= scale;
         LanguageList.ItemsSource = languages;
         LanguageList.SelectedIndex = settings.Language;
-        settings.ModelIndex = settings.Language == 2 ? 0 : 1;
-        EngineLabel.Text = settings.ModelIndex == 0 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages";
+        RefreshModels();
         ShortcutList.ItemsSource = Settings.Shortcuts;
         ShortcutList.SelectedIndex = settings.Shortcut;
         Floating.IsChecked = settings.Floating;
@@ -137,7 +136,7 @@ public partial class MainWindow : Window
                 Child = new TextBlock { Text = part, FontWeight = FontWeights.SemiBold, FontSize = 13 }
             });
         LanguageName.Text = languages[settings.Language];
-        ModelName.Text = settings.ModelIndex == 0 ? "Parakeet V2" : "Parakeet V3";
+        ModelName.Text = Model.All[settings.ModelIndex].Title;
         string info = settings.Review ? "Review mode is on. Use Copy to move your text to another app." :
             "Click where you want to type. CaretVoice won’t press Enter.";
         if (!registered) info = "This shortcut is in use. Choose another one in Settings.";
@@ -413,12 +412,44 @@ public partial class MainWindow : Window
         if (!settings.Save()) Status.Text = Hint.Text = "Couldn’t save settings. Changes apply to this session only.";
     }
 
+    private bool switching;
+    private void RefreshModels()
+    {
+        switching = true;
+        settings.ModelIndex = settings.SelectedModel;
+        bool bn = settings.ModelIndex == 3;
+        bool installed = File.Exists(Path.Combine(models, Model.All[2].FileName));
+        if (!installed && !bn && settings.Ultra)
+        {
+            settings.Ultra = false;
+            settings.ModelIndex = settings.SelectedModel;
+        }
+        EngineList.ItemsSource = bn ? new[] { "Zipformer · Bangla" } :
+            new[] { settings.Language == 2 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages", installed ? "Parakeet Ultra · 25 languages" : "Parakeet Ultra · install pack first" };
+        EngineList.SelectedIndex = !bn && settings.Ultra ? 1 : 0;
+        EngineList.IsEnabled = !bn;
+        switching = false;
+    }
+
+    private void EngineChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!ready || switching || EngineList.SelectedIndex < 0 || settings.SelectedModel == 3) return;
+        if (EngineList.SelectedIndex == 1 && !File.Exists(Path.Combine(models, Model.All[2].FileName)))
+        {
+            RefreshModels();
+            Status.Text = "Install the Ultra model pack from GitHub Releases and restart CaretVoice.";
+            return;
+        }
+        settings.Ultra = EngineList.SelectedIndex == 1;
+        settings.ModelIndex = settings.SelectedModel;
+        Save();
+    }
+
     private void Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!ready) return;
         settings.Language = LanguageList.SelectedIndex;
-        settings.ModelIndex = settings.Language == 2 ? 0 : 1;
-        EngineLabel.Text = settings.ModelIndex == 0 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages";
+        RefreshModels();
         settings.Shortcut = ShortcutList.SelectedIndex;
         Save();
     }
@@ -487,7 +518,7 @@ public partial class MainWindow : Window
     internal async Task RenderPreview()
     {
         var root = (FrameworkElement)Content;
-        ModelName.Text = settings.ModelIndex == 0 ? "Parakeet V2" : "Parakeet V3"; LanguageName.Text = languages[settings.Language];
+        ModelName.Text = Model.All[settings.ModelIndex].Title; LanguageName.Text = languages[settings.Language];
         foreach (string value in new[] { "Ctrl", "Alt", "D" })
             Keys.Children.Add(new Border { Style = (Style)FindResource("Keycap"), Child = new TextBlock { Text = value, FontSize = 13, FontWeight = FontWeights.SemiBold } });
         Hint.Text = Status.Text = "Click where you want to type. CaretVoice won’t press Enter.";

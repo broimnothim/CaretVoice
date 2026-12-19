@@ -9,13 +9,16 @@ namespace CaretVoice;
 
 internal record Model(string Folder)
 {
-    internal static readonly Model[] All = [new("v2"), new("v3")];
-    public string FileName => Path.Combine(Folder, "encoder.int8.onnx");
+    internal static readonly Model[] All = [new("v2"), new("v3"), new("ultra"), new("bn")];
+    internal static int Select(string lang, bool ultra) => lang == "bn" ? 3 : ultra ? 2 : lang == "en" ? 0 : 1;
+    public string Title => Folder switch { "v2" => "Parakeet V2", "v3" => "Parakeet V3", "ultra" => "Parakeet Ultra", _ => "Zipformer BN" };
+    public string FileName => Path.Combine(Folder, Folder == "bn" ? "encoder.onnx" : "encoder.int8.onnx");
 }
 
 internal sealed class Speech : IDisposable
 {
     private OfflineRecognizer? recognizer;
+    private OnlineRecognizer? bangla;
     private string? loaded;
 
     public static string Clean(string text) =>
@@ -48,7 +51,7 @@ internal sealed class Speech : IDisposable
     public void Prepare(string directory, Model model)
     {
         string root = Path.Combine(directory, model.Folder);
-        if (recognizer == null || loaded != root)
+        if (loaded != root)
         {
             Dispose();
             string FileFor(string name)
@@ -56,6 +59,21 @@ internal sealed class Speech : IDisposable
                 var path = Path.Combine(root, name);
                 if (!File.Exists(path)) throw new InvalidDataException("Model files missing. Extract the complete package.");
                 return path;
+            }
+            if (model.Folder == "bn")
+            {
+                var bn = new OnlineRecognizerConfig();
+                bn.ModelConfig.Transducer.Encoder = FileFor("encoder.onnx");
+                bn.ModelConfig.Transducer.Decoder = FileFor("decoder.onnx");
+                bn.ModelConfig.Transducer.Joiner = FileFor("joiner.onnx");
+                bn.ModelConfig.Tokens = FileFor("tokens.txt");
+                bn.ModelConfig.Provider = "cpu";
+                bn.ModelConfig.ModelType = "zipformer2";
+                bn.ModelConfig.NumThreads = Math.Clamp(Environment.ProcessorCount - 1, 1, 3);
+                bn.DecodingMethod = "greedy_search";
+                bangla = new OnlineRecognizer(bn);
+                loaded = root;
+                return;
             }
             var cfg = new OfflineRecognizerConfig();
             cfg.ModelConfig.Transducer.Encoder = FileFor("encoder.int8.onnx");
@@ -79,6 +97,19 @@ internal sealed class Speech : IDisposable
         {
             Prepare(directory, model);
             token.ThrowIfCancellationRequested();
+            if (bangla != null)
+            {
+                using var input = bangla.CreateStream();
+                input.AcceptWaveform(16000, samples);
+                input.AcceptWaveform(16000, new float[8000]);
+                input.InputFinished();
+                while (bangla.IsReady(input))
+                {
+                    token.ThrowIfCancellationRequested();
+                    bangla.Decode(input);
+                }
+                return Task.FromResult(Clean(bangla.GetResult(input).Text));
+            }
             using var stream = recognizer!.CreateStream();
             stream.AcceptWaveform(16000, samples);
             recognizer.Decode(stream);
@@ -87,5 +118,5 @@ internal sealed class Speech : IDisposable
         }
         finally { Array.Clear(samples); }
     }
-    public void Dispose() { recognizer?.Dispose(); recognizer = null; loaded = null; }
+    public void Dispose() { recognizer?.Dispose(); recognizer = null; bangla?.Dispose(); bangla = null; loaded = null; }
 }
