@@ -22,7 +22,7 @@ CaretVoice types the finished transcript and leaves the message for you to send.
 
 1. Download the Windows ZIP from **Releases**. It includes both speech models and the .NET runtime. The source archives do not include models.
 2. Quit any earlier version from the tray. Extract the whole ZIP to a new folder, keeping `models` next to `CaretVoice.exe`.
-3. Start `CaretVoice.exe`, choose your spoken language in Settings and wait for **Ready to dictate**. The first model load can take several seconds.
+3. Start `CaretVoice.exe` and choose your spoken language in Settings. The model loads when dictation starts and is released after transcription or cancellation, reducing idle memory use. Loading may take several seconds on each dictation.
 4. Try the shortcut or floating mic in the included `Test.html`. Each recording can last up to two minutes. Stop to insert, or cancel with ×.
 
 The unsigned Windows x64 build runs on the CPU. Enable microphone access for desktop apps. If model loading fails, check the extracted files and the [Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).

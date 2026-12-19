@@ -105,7 +105,7 @@ public partial class MainWindow : Window
             SetupTray();
             Configure();
             SetPhase(0);
-            timer.Start(); Preload();
+            timer.Start();
         };
         Closing += (_, e) =>
         {
@@ -182,6 +182,7 @@ public partial class MainWindow : Window
         {
             recorder = new Recorder();
             recorder.Start();
+            Preload();
             job = new CancellationTokenSource();
             before = Transcript.Text; nextPreview = 1.35; heard = false;
             previewCancel = CancellationTokenSource.CreateLinkedTokenSource(job.Token);
@@ -321,6 +322,8 @@ public partial class MainWindow : Window
         finally
         {
             await previewTask;
+            await loading;
+            speech.Dispose();
             previewCancel?.Dispose(); previewCancel = null;
             pill.PreviewText("");
             if (!closing && settings.Live && Transcript.Text != before) Transcript.Text = before;
@@ -413,11 +416,9 @@ public partial class MainWindow : Window
     private void Changed(object sender, SelectionChangedEventArgs e)
     {
         if (!ready) return;
-        var old = settings.ModelIndex;
         settings.Language = LanguageList.SelectedIndex;
         settings.ModelIndex = settings.Language == 2 ? 0 : 1;
         EngineLabel.Text = settings.ModelIndex == 0 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages";
-        if (old != settings.ModelIndex) Preload();
         settings.Shortcut = ShortcutList.SelectedIndex;
         Save();
     }
