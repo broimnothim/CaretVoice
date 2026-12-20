@@ -1,9 +1,13 @@
-# CaretVoice 0.6.0
+# CaretVoice 0.8.0
 
-Download **CaretVoice-0.6.0-win-x64.zip** and extract it to a new folder. Quit any earlier version from the tray before starting CaretVoice.exe. This unsigned Windows x64 build runs locally on the CPU.
+Open Settings → Choose languages to enable offline detection. English and Bangla are preselected. For the full set, select Auto · All 26 languages. Pause for about one second between languages. Short phrases and mid-sentence switches can be misclassified. Whisper Base scores candidate languages, then Zipformer handles Bangla and Parakeet Ultra handles European speech. Parakeet may still produce other languages. This mode uses more CPU and memory. Bangla insertion uses Ctrl+V and replaces the clipboard contents. Enable review mode to avoid automatic clipboard writes.
 
-- **Bangla (বাংলা)** comes included. Choose **Spoken language → Bangla (Bengali)** to use Zipformer for live captions and final dictation.
-- **Parakeet Ultra** is an optional alternative for 25 European languages. Download **CaretVoice-0.6.0-Parakeet-Ultra.zip**, merge its models folder next to CaretVoice.exe, restart the app and choose **On-device model → Parakeet Ultra**.
-- English still defaults to Parakeet V2. Other supported European languages use V3 by default.
+Fixed corrupted Bangla insertion in compatible Unicode text fields.
 
-Use **Ctrl + Alt + D** to start and stop dictation. Test it in the included Test.html before using it in a chat. Check SHA256SUMS.txt to verify both downloads.
+Extract the Windows x64 ZIP to a new folder. Keep the models folder next to CaretVoice.exe.
+
+- Parakeet Ultra and Bangla Zipformer are included for offline use.
+- Download Parakeet V2 and V3 separately under Settings → Library. CaretVoice verifies each download before installation.
+- Use Settings → Writing to dictate code identifiers, review terminal dictation, add personal replacements, correct the current recording by voice and optionally keep the last ten results in memory until you quit.
+
+This build is unsigned. No account is required for dictation.

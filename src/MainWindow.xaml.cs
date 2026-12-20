@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private readonly Forms.NotifyIcon tray = new();
     private readonly EventWaitHandle showSignal = new(false, EventResetMode.AutoReset, @"Local\CaretVoice.Show");
     private readonly string models = Path.Combine(AppContext.BaseDirectory, "models");
-    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian", "Bangla (Bengali)"];
+    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian", "Bangla (Bengali)", "Auto · Selected languages", "Auto · All 26 languages"];
     private nint handle;
     private bool ready, registered, closing, external, pending, inserting;
     private int phase;
@@ -61,7 +61,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            string lang = Settings.Languages[settings.Language];
+            string lang = settings.Detection;
             bool filter = settings.ReduceNoise;
             var text = await Task.Run(() => speech.Recognize(buffer, models, Model.All[settings.ModelIndex], lang, cancel, filter, true));
             if (!closing && phase == 1 && !cancel.IsCancellationRequested && text.Length > 0)
@@ -93,6 +93,11 @@ public partial class MainWindow : Window
         Floating.IsChecked = settings.Floating;
         Live.IsChecked = settings.Live; Noise.IsChecked = settings.ReduceNoise; AutoStop.IsChecked = settings.AutoStop;
         Manual.IsChecked = settings.Review;
+        Rules.Text=settings.Rules;
+        Commands.IsChecked=settings.Commands;
+        History.IsChecked=settings.History;
+        Terminal.IsChecked=settings.Terminal;
+        Identifiers.IsChecked=settings.Identifiers;
         pill.Toggle += () => { if (pending) InsertAgain(); else Toggle(); };
         pill.Abort += () => { if (pending) ResetPending(); else CancelJob(); };
         timer.Tick += Tick;
@@ -140,7 +145,7 @@ public partial class MainWindow : Window
         string info = settings.Review ? "Review mode is on. Use Copy to move your text to another app." :
             "Click where you want to type. CaretVoice won’t press Enter.";
         if (!registered) info = "This shortcut is in use. Choose another one in Settings.";
-        if (!File.Exists(Path.Combine(models, Model.All[settings.ModelIndex].FileName)))
+        if (!Library.Complete(Library.Root(models,Model.All[settings.ModelIndex])))
             info = "Model missing. Extract the models folder next to CaretVoice.exe.";
         Status.Text = Hint.Text = info;
         if (!pending) Feedback("");
@@ -163,10 +168,10 @@ public partial class MainWindow : Window
 
     private void Toggle()
     {
-        if (phase == 2 || closing || inserting) return;
+        if (managing || phase == 2 || closing || inserting) return;
         if (phase == 1) { Finish(); return; }
         if (pending) ResetPending();
-        if (!File.Exists(Path.Combine(models, Model.All[settings.ModelIndex].FileName)))
+        if (!Library.Complete(Library.Root(models,Model.All[settings.ModelIndex])))
         {
             OpenPanel();
             Status.Text = "Model missing. Extract the models folder next to CaretVoice.exe.";
@@ -209,6 +214,7 @@ public partial class MainWindow : Window
         if (!external || origin != 0) return;
         var window = Target.GetForegroundWindow();
         if (window == 0 || window == handle) return;
+        if(settings.Terminal && Target.IsTerminal(window)){external=false;return;}
         origin = window;
         initialControl = Target.Focus(window);
         target = Target.Capture(window);
@@ -282,9 +288,11 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             await loading; token.ThrowIfCancellationRequested();
             var model = Model.All[settings.ModelIndex];
-            string language = Settings.Languages[settings.Language];
+            string language = settings.Detection;
             var result = await Task.Run(() => speech.Recognize(pcm, models, model, language, token, settings.ReduceNoise), token);
             token.ThrowIfCancellationRequested();
+            result = Library.Format(result,settings.Rules,settings.Commands);
+            if(settings.Identifiers)result=Library.Identifier(result);
             if (result.Length == 0)
             {
                 message = "No speech detected. Move closer to the microphone and try again.";
@@ -299,6 +307,7 @@ public partial class MainWindow : Window
                     field = await Target.Capture(origin);
                 bool sent = field != null && await field.Write(result, () => !token.IsCancellationRequested);
                 token.ThrowIfCancellationRequested();
+                if(settings.History){recent.Insert(0,result);if(recent.Count>10)recent.RemoveAt(10);}
                 before = result;
                 Transcript.Text = result;
                 Transcript.ScrollToHome();
@@ -417,15 +426,19 @@ public partial class MainWindow : Window
     {
         switching = true;
         settings.ModelIndex = settings.SelectedModel;
-        bool bn = settings.ModelIndex == 3;
-        bool installed = File.Exists(Path.Combine(models, Model.All[2].FileName));
-        if (!installed && !bn && settings.Ultra)
-        {
-            settings.Ultra = false;
-            settings.ModelIndex = settings.SelectedModel;
+        if(settings.Language>=27){
+            EngineList.ItemsSource=new[]{"Ultra + Zipformer · Auto"};
+            EngineList.SelectedIndex=0;
+            EngineList.IsEnabled=false;
+            switching=false;
+            return;
         }
-        EngineList.ItemsSource = bn ? new[] { "Zipformer · Bangla" } :
-            new[] { settings.Language == 2 ? "Parakeet V2 · English" : "Parakeet V3 · 25 languages", installed ? "Parakeet Ultra · 25 languages" : "Parakeet Ultra · install pack first" };
+        bool bn = settings.ModelIndex == 3;
+        bool installed=Library.Complete(Library.Root(models,Model.All[settings.Language==2?0:1]));
+        if(!bn && !installed)settings.Ultra=true;
+        settings.ModelIndex=settings.SelectedModel;
+        var normal=settings.Language==2?"Parakeet V2 · English":"Parakeet V3 · 25 languages";
+        EngineList.ItemsSource=bn?new[]{"Zipformer · Bangla"}:new[]{installed?normal:"Download "+normal,"Parakeet Ultra · 25 languages"};
         EngineList.SelectedIndex = !bn && settings.Ultra ? 1 : 0;
         EngineList.IsEnabled = !bn;
         switching = false;
@@ -434,10 +447,10 @@ public partial class MainWindow : Window
     private void EngineChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!ready || switching || EngineList.SelectedIndex < 0 || settings.SelectedModel == 3) return;
-        if (EngineList.SelectedIndex == 1 && !File.Exists(Path.Combine(models, Model.All[2].FileName)))
+        if(EngineList.SelectedIndex==0 && !Library.Complete(Library.Root(models,Model.All[settings.Language==2?0:1])))
         {
             RefreshModels();
-            Status.Text = "Install the Ultra model pack from GitHub Releases and restart CaretVoice.";
+            Dispatcher.InvokeAsync(()=>OpenLibrary(this,new RoutedEventArgs()));
             return;
         }
         settings.Ultra = EngineList.SelectedIndex == 1;
@@ -454,10 +467,55 @@ public partial class MainWindow : Window
         Save();
     }
 
+    private void ChooseLanguages(object sender,RoutedEventArgs e)
+    {
+        var dialog=new Window{Owner=this,Title="Auto-detect languages",Width=390,Height=510,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
+        var dock=new DockPanel{Margin=new Thickness(18)};
+        var ok=new Button{Content="Use selected languages",Height=42};
+        DockPanel.SetDock(ok,Dock.Bottom);dock.Children.Add(ok);
+        var list=new StackPanel();
+        var boxes=new System.Collections.Generic.List<CheckBox>();
+        foreach(var code in Settings.Languages){
+            if(code.Length!=2)continue;
+            var box=new CheckBox{Tag=code,Content=languages[Array.IndexOf(Settings.Languages,code)],IsChecked=Array.IndexOf(settings.Pair.Split('+'),code)>=0,Margin=new Thickness(4),Foreground=Foreground};
+            boxes.Add(box);list.Children.Add(box);
+        }
+        dock.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
+        ok.Click+=(_,_)=>{
+            var selected=boxes.FindAll(b=>b.IsChecked==true).ConvertAll(b=>(string)b.Tag);
+            if(selected.Count<2){ok.Content="Select at least two languages";return;}
+            settings.Pair=string.Join("+",selected);
+            LanguageList.SelectedIndex=27;
+            Save();dialog.Close();
+        };
+        dialog.Content=dock;dialog.ShowDialog();
+    }
+
+    private void WritingClick(object sender,RoutedEventArgs e)
+    {
+        bool open=WritingPanel.Visibility!=Visibility.Visible;
+        WritingPanel.Visibility=open?Visibility.Visible:Visibility.Collapsed;
+        ModelCard.Visibility=CaptureCard.Visibility=open?Visibility.Collapsed:Visibility.Visible;
+        WritingButton.Content=open?"Recording":"Writing";
+        if(open)WritingPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void RulesChanged(object sender,RoutedEventArgs e)
+    {
+        if(!ready||settings.Rules==Rules.Text)return;
+        settings.Rules=Rules.Text;
+        Save();
+    }
+
     private void ChangeMode(object sender, RoutedEventArgs e)
     {
         settings.Live = Live.IsChecked == true; settings.ReduceNoise = Noise.IsChecked == true; settings.AutoStop = AutoStop.IsChecked == true;
         settings.Review = Manual.IsChecked == true;
+        settings.Commands=Commands.IsChecked==true;
+        settings.History=History.IsChecked==true;
+        settings.Terminal=Terminal.IsChecked==true;
+        settings.Identifiers=Identifiers.IsChecked==true;
+        if(!settings.History)recent.Clear();
         settings.Floating = Floating.IsChecked == true;
         Save();
     }
@@ -539,6 +597,10 @@ public partial class MainWindow : Window
             var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
             enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp)); enc.Save(file);
         }
+        WritingClick(this,new RoutedEventArgs());
+        root.UpdateLayout();
+        Snapshot(root,578,684,"writing.png");
+        OpenLibrary(this,new RoutedEventArgs());
         tray.Dispose(); showSignal.Dispose();
     }
 

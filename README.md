@@ -9,7 +9,7 @@
 Put the cursor in a text box. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd>, speak, then press again.<br>
 CaretVoice types the finished transcript and leaves the message for you to send.
 
-[**Download CaretVoice 0.6.0 for Windows x64**](https://github.com/broimnothim/CaretVoice/releases/download/v0.6.0/CaretVoice-0.6.0-win-x64.zip) · [Optional Parakeet Ultra model pack](https://github.com/broimnothim/CaretVoice/releases/download/v0.6.0/CaretVoice-0.6.0-Parakeet-Ultra.zip) · [SHA-256](https://github.com/broimnothim/CaretVoice/releases/download/v0.6.0/SHA256SUMS.txt) · [Releases](https://github.com/broimnothim/CaretVoice/releases)
+[**Download CaretVoice 0.8.0 for Windows x64**](https://github.com/broimnothim/CaretVoice/releases/download/v0.8.0/CaretVoice-0.8.0-win-x64.zip) · [SHA-256](https://github.com/broimnothim/CaretVoice/releases/download/v0.8.0/SHA256SUMS.txt) · [Releases](https://github.com/broimnothim/CaretVoice/releases)
 
 [![Windows checks](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml/badge.svg)](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml)
 [![License](https://img.shields.io/badge/license-MIT-106858)](LICENSE)
@@ -18,12 +18,14 @@ CaretVoice types the finished transcript and leaves the message for you to send.
 
 </div>
 
-> **Version 0.6.0** adds optional Parakeet Ultra recognition and Bangla dictation with Zipformer. Select Bangla under Spoken language to switch automatically. Ultra can be installed from its separate model pack.
+## Offline language detection
+
+Open Settings → Choose languages to enable offline detection. English and Bangla are preselected. For the full set, select Auto · All 26 languages. Pause for about one second between languages. Short phrases and mid-sentence switches can be misclassified. Whisper Base scores candidate languages, then Zipformer handles Bangla and Parakeet Ultra handles European speech. Parakeet may still produce other languages. This mode uses more CPU and memory. Bangla insertion uses Ctrl+V and replaces the clipboard contents. Enable review mode to avoid automatic clipboard writes.
 
 
 ## Start dictating
 
-1. Download the Windows ZIP from **Releases**. It includes the .NET runtime and English, multilingual European, and Bangla speech models. The source archive does not include models. Parakeet Ultra is an optional additional download.
+1. Extract the Windows build or build from source. The executable needs its models folder.
 2. Quit any earlier version from the tray. Extract the whole ZIP to a new folder, keeping `models` next to `CaretVoice.exe`.
 3. Start `CaretVoice.exe` and choose your spoken language in Settings. The model loads when dictation starts and is released after transcription or cancellation, reducing idle memory use. Loading may take several seconds on each dictation.
 4. Try the shortcut or floating mic in the included `Test.html`. Each recording can last up to two minutes. Stop to insert, or cancel with ×.
@@ -34,23 +36,30 @@ The unsigned Windows x64 build runs on the CPU. Enable microphone access for des
 
 **Bangla (বাংলা)** is included in the Windows download. Choose **Settings → Spoken language → Bangla (Bengali)**. CaretVoice switches to Zipformer automatically for live captions and the final transcript. Select another language to return to Parakeet.
 
-**Parakeet Ultra** is optional. Quit CaretVoice from the tray, download the Ultra pack above and merge its `models` folder into the folder containing `CaretVoice.exe`. Check that `models/ultra/encoder.int8.onnx` exists. Restart CaretVoice, choose a supported European language and select **Settings → On-device model → Parakeet Ultra**.
+**Parakeet Ultra** is the default for 25 European languages. Open **Settings → Library** to download Parakeet V2 (English, 482 MB) or V3 (multilingual, 488 MB). Downloads come directly from the sherpa-onnx GitHub release. The app verifies SHA-256 before extracting into `%LOCALAPPDATA%\CaretVoice\models`. Choose English for V2 or Auto-detect for V3 and select the installed model under **On-device model**.
 
-## What's new in 0.6.0
+## Settings → Writing
+
+- **Code dictation** converts a whole recording beginning with snake case, camel case, Pascal case or kebab case. For example, “camel case active user ID” becomes `activeUserId`.
+- **Review in terminals** keeps dictation in the panel for recognized Windows Terminal, PowerShell and Command Prompt processes. Embedded terminals in other apps may not be recognized.
+
+- **Personal dictionary** applies literal replacements to the final result. Enter one rule per line, such as `carrot voice => CaretVoice`. Rules are stored in the local settings file.
+- **Voice corrections** are optional. Say “scratch that” or “cancella ultima frase” to discard the preceding sentence in the current recording. Say “insert comma” or “inserisci virgola” for punctuation. Commands never edit earlier messages.
+- **Session history** is off by default. When enabled, it keeps up to ten final transcripts in memory. Under **Settings → Library**, select a result to copy it. Clear the list, turn history off or quit from the tray to discard the history.
+
+## Recording settings
 
 | Setting | What it does |
 | --- | --- |
 | **Noise reduction** | Reduces steady background sounds such as fans before preview and final recognition. Enabled by default. Overlapping voices and sudden noises can still come through. |
 | **Live captions** | Shows a rolling draft of the last nine seconds while you speak. The final pass processes the full recording. Turn previews off on a busy CPU and keep noise reduction on. |
-| **Spoken language** | English uses NVIDIA Parakeet TDT 0.6B V2. Bangla uses the Bengali Zipformer model. Auto-detect and other European languages use V3 across 25 languages. Selecting a language in V3 does not force the output language. |
-| **Parakeet Ultra** | Optional multilingual model pack based on Parakeet V3. Extract its `models` folder into the CaretVoice folder to enable it in settings. |
 | **Auto-stop** | Finishes after about two seconds of silence following speech. Background noise can delay it. |
 | **Review before inserting** | Keeps the result in the panel for editing and copying. |
 
 <details>
 <summary>See the settings window</summary>
 
-<img src="docs/settings-06.png" width="430" alt="Separate Live captions and Noise reduction switches, language and review options">
+<img src="docs/settings-07.png" width="430" alt="Writing settings and dictionary">
 
 </details>
 

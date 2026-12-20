@@ -10,6 +10,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/Speech.cs"/>
+    <Compile Include="../src/Detector.cs"/>
+    <Compile Include="../src/Library.cs"/>
     <Compile Include="../src/NoiseReducer.cs"/>
     <PackageReference Include="NAudio.Core" Version="2.2.1"/>
     <Compile Include="../src/Target.cs"/>

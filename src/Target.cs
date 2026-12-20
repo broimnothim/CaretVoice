@@ -20,6 +20,7 @@ internal sealed record Target(nint Window, nint Control, string Id)
     private struct Input
     {
         [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public ushort Key;
         [FieldOffset(10)] public char Scan;
         [FieldOffset(12)] public uint Flags;
     }
@@ -29,6 +30,17 @@ internal sealed record Target(nint Window, nint Control, string Id)
     [DllImport("user32.dll")] private static extern bool GetGUIThreadInfo(uint thread, ref GuiInfo info);
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
     [DllImport("user32.dll")] private static extern uint SendInput(uint count, Input[] inputs, int size);
+
+    internal static bool IsTerminal(nint window)
+    {
+        try
+        {
+            GetWindowThreadProcessId(window, out var id);
+            using var app = System.Diagnostics.Process.GetProcessById((int)id);
+            return Library.Terminal(app.ProcessName);
+        }
+        catch (Exception) { return true; }
+    }
 
     internal static nint Focus(nint window)
     {
@@ -88,6 +100,19 @@ internal sealed record Target(nint Window, nint Control, string Id)
         if (text.Length == 0) return false;
         for (int i = 0; i < 30 && KeysDown(); i++) await Task.Delay(40);
         if (!allowed() || this != await Capture(Window)) return false;
+        if (text.Any(c => c >= '\u0980' && c <= '\u09ff'))
+        {
+            if (!allowed() || KeysDown() || Window != GetForegroundWindow() || Control != Focus(Window)) return false;
+            try
+            {
+                System.Windows.Clipboard.SetText(text, System.Windows.TextDataFormat.UnicodeText);
+                if (!allowed() || KeysDown() || Window != GetForegroundWindow() || Control != Focus(Window)
+                    || System.Windows.Clipboard.GetText(System.Windows.TextDataFormat.UnicodeText) != text) return false;
+                Input[] paste = [new(){Type=1,Key=17},new(){Type=1,Key=86},new(){Type=1,Key=86,Flags=2},new(){Type=1,Key=17,Flags=2}];
+                return SendInput(4,paste,Marshal.SizeOf<Input>()) == 4;
+            }
+            catch (ExternalException) { return false; }
+        }
         var events = new Input[text.Length * 2];
         for (int i = 0; i < text.Length; i++)
         {

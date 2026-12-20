@@ -26,8 +26,8 @@ jobs:
         run: |
           .\build.ps1
           $app = Resolve-Path dist/CaretVoice-Windows
-          foreach ($model in 'v2','v3') {
-            foreach ($file in 'encoder.int8.onnx','decoder.int8.onnx','joiner.int8.onnx','tokens.txt','README.md') {
+          foreach ($model in 'ultra') {
+            foreach ($file in 'encoder.int8.onnx','decoder.int8.onnx','joiner.int8.onnx','tokens.txt') {
               if (!(Test-Path "$app/models/$model/$file")) { throw "Missing $model/$file" }
             }
           }
@@ -36,21 +36,15 @@ jobs:
           }
           $version = $env:GITHUB_REF_NAME.Substring(1)
           $zip = "CaretVoice-$version-win-x64.zip"
-          $pack = "CaretVoice-$version-Parakeet-Ultra.zip"
-          New-Item -ItemType Directory -Path dist/Ultra/models -Force | Out-Null
-          Move-Item -LiteralPath "$app/models/ultra" -Destination dist/Ultra/models
-          Copy-Item THIRD_PARTY.md -Destination dist/Ultra
           [IO.Compression.ZipFile]::CreateFromDirectory($app.Path, "$PWD/$zip", [IO.Compression.CompressionLevel]::Fastest, $true)
-          [IO.Compression.ZipFile]::CreateFromDirectory("$PWD/dist/Ultra", "$PWD/$pack", [IO.Compression.CompressionLevel]::Fastest, $false)
-          foreach ($asset in $zip,$pack) {
+          foreach ($asset in $zip) {
             if ((Get-Item $asset).Length -ge 2GB) { throw "Too large: $asset" }
             "$((Get-FileHash $asset).Hash.ToLowerInvariant())  $asset" | Add-Content SHA256SUMS.txt -Encoding ascii
           }
           "ZIP=$zip" >> $env:GITHUB_ENV
-          "PACK=$pack" >> $env:GITHUB_ENV
       - name: Publish tagged Windows release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          gh release create $env:GITHUB_REF_NAME $env:ZIP $env:PACK SHA256SUMS.txt --verify-tag --title "CaretVoice $env:GITHUB_REF_NAME" --notes-file RELEASE.md
+          gh release create $env:GITHUB_REF_NAME $env:ZIP SHA256SUMS.txt --verify-tag --title "CaretVoice $env:GITHUB_REF_NAME" --notes-file RELEASE.md

@@ -88,14 +88,14 @@
    </Grid>
    <Grid x:Name="Preferences" Visibility="Collapsed" Grid.Row="1" Margin="24,0">
     <Grid.RowDefinitions><RowDefinition Height="154"/><RowDefinition Height="18"/><RowDefinition Height="260"/><RowDefinition/><RowDefinition Height="48"/></Grid.RowDefinitions>
-    <Border Background="#1B1F28" CornerRadius="18" Padding="18,5" BorderThickness="1" BorderBrush="#303540">
+    <Border x:Name="ModelCard" Background="#1B1F28" CornerRadius="18" Padding="18,5" BorderThickness="1" BorderBrush="#303540">
      <UniformGrid Rows="3" Columns="1">
-      <Grid><TextBlock Text="Spoken language" FontWeight="SemiBold"/><ComboBox x:Name="LanguageList" AutomationProperties.Name="Spoken language" Width="277" HorizontalAlignment="Right" SelectionChanged="Changed"/></Grid>
+      <Grid><Button Content="Choose languages" Click="ChooseLanguages" HorizontalAlignment="Left" ToolTip="Auto-detect between selected languages. Defaults to English and Bangla."/><ComboBox x:Name="LanguageList" AutomationProperties.Name="Spoken language" Width="255" HorizontalAlignment="Right" SelectionChanged="Changed"/></Grid>
       <Grid><TextBlock Text="On-device model" FontWeight="SemiBold"/><ComboBox x:Name="EngineList" AutomationProperties.Name="On-device model" Width="277" HorizontalAlignment="Right" SelectionChanged="EngineChanged"/></Grid>
       <Grid><TextBlock Text="Keyboard shortcut" FontWeight="SemiBold"/><ComboBox x:Name="ShortcutList" AutomationProperties.Name="Keyboard shortcut" Width="277" HorizontalAlignment="Right" SelectionChanged="Changed"/></Grid>
      </UniformGrid>
     </Border>
-    <Border Grid.Row="2" CornerRadius="18" Background="#1B1F28" BorderThickness="1" BorderBrush="#303540" Padding="18,1">
+    <Border x:Name="CaptureCard" Grid.Row="2" CornerRadius="18" Background="#1B1F28" BorderThickness="1" BorderBrush="#303540" Padding="18,1">
      <UniformGrid Rows="4" Columns="1">
       <Border BorderBrush="#303540" BorderThickness="0,0,0,1">
        <CheckBox x:Name="Live" Height="60" AutomationProperties.Name="Live captions" Style="{StaticResource Switch}" Click="ChangeMode">
@@ -123,8 +123,16 @@
       </Border>
      </UniformGrid>
     </Border>
+    <Border x:Name="WritingPanel" Grid.RowSpan="3" Background="#1B1F28" CornerRadius="18" Padding="18,6" Visibility="Collapsed"><StackPanel>
+<CheckBox x:Name="Commands" Style="{StaticResource Switch}" Height="59" Click="ChangeMode"><StackPanel><TextBlock FontWeight="SemiBold" Text="Voice corrections"/><TextBlock Text="“Scratch that” or “cancella ultima frase” removes the last sentence." FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Muted}"/></StackPanel></CheckBox>
+<CheckBox x:Name="History" Style="{StaticResource Switch}" Height="59" Click="ChangeMode"><StackPanel><TextBlock FontWeight="SemiBold" Text="Session history"/><TextBlock Text="Keep 10 transcripts in memory until you quit." FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Muted}"/></StackPanel></CheckBox>
+<CheckBox x:Name="Identifiers" Style="{StaticResource Switch}" Height="59" Click="ChangeMode"><StackPanel><TextBlock FontWeight="SemiBold" Text="Code dictation"/><TextBlock Text="Start with “snake case” or “camel case”, then say the name." FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Muted}"/></StackPanel></CheckBox>
+<CheckBox x:Name="Terminal" Style="{StaticResource Switch}" Height="59" Click="ChangeMode"><StackPanel><TextBlock FontWeight="SemiBold" Text="Review in terminals"/><TextBlock Text="Pause insertion in Windows Terminal, PowerShell and cmd." FontSize="12" Margin="0,3,0,0" Foreground="{StaticResource Muted}"/></StackPanel></CheckBox>
+<TextBlock Text="Personal dictionary" Margin="0,10,0,4" FontWeight="SemiBold"/><TextBlock Text="One per line · carrot voice =&gt; CaretVoice" Foreground="{StaticResource Muted}" FontSize="12"/><TextBox x:Name="Rules" FontSize="14" TextWrapping="Wrap" Height="106" Margin="0,10,0,0" Padding="10" VerticalScrollBarVisibility="Auto" AcceptsReturn="True" MaxLength="3000" Background="#10131A" Foreground="{StaticResource Ink}" CaretBrush="{StaticResource Accent}" BorderBrush="#394251" LostFocus="RulesChanged"/></StackPanel></Border>
     <TextBlock x:Name="Hint" Grid.Row="3" TextWrapping="Wrap" FontSize="12.5" Foreground="{StaticResource Muted}" Margin="6,0"/>
     <Button Grid.Row="4" HorizontalAlignment="Right" Content="Done" Background="{StaticResource Accent}" Foreground="#0E2927" Padding="26,0" Click="ToggleSettings"/>
+    <Button Grid.Row="4" HorizontalAlignment="Left" Margin="266,0,0,0" Content="Library" Click="OpenLibrary" Background="#272E3B" Foreground="{StaticResource Accent}" Padding="14,0"/>
+    <Button Grid.Row="4" x:Name="WritingButton" Content="Writing" HorizontalAlignment="Left" Margin="150,0,0,0" Width="106" Background="#272E3B" Click="WritingClick"/>
     <Button Grid.Row="4" HorizontalAlignment="Left" Content="Quit CaretVoice" Foreground="#FFB7B6" Padding="12,0" Click="Exit"/>
    </Grid>
    <Grid Grid.Row="2" Margin="27,0">

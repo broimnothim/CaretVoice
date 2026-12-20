@@ -58,7 +58,7 @@ public partial class App : Application
             using var speech = new Speech();
             var options = Settings.Load();
             var text = await speech.Recognize(audio, Path.Combine(AppContext.BaseDirectory, "models"),
-                Model.All[options.SelectedModel], Settings.Languages[options.Language], CancellationToken.None, options.ReduceNoise);
+                Model.All[options.SelectedModel<2 && !Library.Complete(Library.Root(Path.Combine(AppContext.BaseDirectory,"models"),Model.All[options.SelectedModel]))?2:options.SelectedModel], options.Detection, CancellationToken.None, options.ReduceNoise);
             using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
             output.WriteLine(text);
             Shutdown(text == "" ? 2 : 0);

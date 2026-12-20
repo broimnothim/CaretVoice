@@ -18,10 +18,10 @@
    <Setter Property="Template">
     <Setter.Value>
      <ControlTemplate TargetType="Button">
-      <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="12" Padding="{TemplateBinding Padding}">
+      <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="12">
        <Grid>
-        <Border x:Name="Hover" Background="#25ABC5E4" CornerRadius="10" Opacity="0"/>
-        <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+        <Border x:Name="Hover" Background="#25ABC5E4" CornerRadius="12" IsHitTestVisible="False" Opacity="0"/>
+        <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center"/>
        </Grid>
       </Border>
       <ControlTemplate.Triggers>

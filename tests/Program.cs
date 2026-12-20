@@ -17,6 +17,35 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Length==4 && args[0]=="--detect"){
+            using var lid=new Detector();
+            foreach(var pair in new[]{(args[2],"en"),(args[3],"bn")}){
+                var audio=Speech.Samples(File.ReadAllBytes(pair.Item1));
+                var lang=lid.Pick(audio,args[1],"en+bn");
+                Console.WriteLine(lang);
+                Check(lang==pair.Item2,"Auto "+pair.Item2);
+            }
+            using var engine=new Speech();
+            byte[] both=[..File.ReadAllBytes(args[2]),..new byte[32000],..File.ReadAllBytes(args[3])];
+            string result=engine.Recognize(both,args[1],Model.All[2],"en+bn",CancellationToken.None).Result;
+            Console.WriteLine(result);
+            Check(System.Text.RegularExpressions.Regex.IsMatch(result,@"[a-zA-Z].*[\u0980-\u09ff]"),"Two scripts");
+            return;
+        }
+        Check(Library.Identifier("Snake case current user ID.")=="current_user_id","snake case");
+        Check(Library.Identifier("Camel case current user ID.")=="currentUserId","camel case");
+        Check(Library.Identifier("I like camel case")=="I like camel case","literal prefix");
+        Check(Library.Terminal("WindowsTerminal") && !Library.Terminal("notepad"),"terminal review");
+        Check(Library.Format("Hello. Wrong. Scratch that. Correct.","",true)=="Hello. Correct.","voice correction");
+        Check(Library.Format("carrot voice is ready","carrot voice => CaretVoice",false)=="CaretVoice is ready","vocabulary");
+        Check(Library.Format("Scratch that","",false)=="Scratch that","literal mode");
+        if(args.Length==3 && args[0]=="--install"){
+            foreach(var version in new[]{"v2","v3"}){
+                Library.Install(version,new Progress<string>(Console.WriteLine),CancellationToken.None,Path.Combine(args[1],version+".tar.bz2"),args[2]).GetAwaiter().GetResult();
+                Check(Library.Complete(Path.Combine(args[2],version)),version+" verified install");
+            }
+            return;
+        }
         Check(Speech.Clean("  un\r\n\t messaggio\0 bello  ") == "un messaggio bello", "Single line");
         Check(Speech.Clean("È l’ora 😊") == "È l’ora 😊", "Unicode");
         Check(Speech.Samples(new byte[32000]).Length == 0, "Silence");
@@ -81,6 +110,10 @@ static class Program
                     Check(await next!.Write(", latte", () => true), "Insert at caret");
                     await Task.Delay(250);
                     Check(first.Text == "Caffè, latte e tè!", "Surrounding text preserved");
+                    first.SelectAll();
+                    Check(await next!.Write("আমি বাংলা বলি। English",()=>true),"Unicode paste");
+                    await Task.Delay(350);
+                    Check(first.Text=="আমি বাংলা বলি। English","Bangla exact match");
                     second.Focus();
                     Check(!await target.Write("abc", () => true), "Focus change blocks typing");
                     second.UseSystemPasswordChar = true;

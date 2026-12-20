@@ -20,6 +20,8 @@ internal sealed class Speech : IDisposable
     private OfflineRecognizer? recognizer;
     private OnlineRecognizer? bangla;
     private string? loaded;
+    private readonly Detector detector=new();
+    private Speech? alternate;
 
     public static string Clean(string text) =>
         Regex.Replace(text, @"[\s\p{Cc}]+", " ").Trim();
@@ -50,7 +52,7 @@ internal sealed class Speech : IDisposable
 
     public void Prepare(string directory, Model model)
     {
-        string root = Path.Combine(directory, model.Folder);
+        string root = Library.Root(directory, model);
         if (loaded != root)
         {
             Dispose();
@@ -91,6 +93,21 @@ internal sealed class Speech : IDisposable
     public Task<string> Recognize(byte[] pcm, string directory, Model model, string language, CancellationToken token, bool denoise = false, bool preview = false)
     {
         token.ThrowIfCancellationRequested();
+        if(language.Contains('+')){
+            var parts=new System.Collections.Generic.List<string>();
+            foreach(var segment in preview ? new[]{pcm} : Detector.Phrases(pcm)){
+                token.ThrowIfCancellationRequested();
+                var audio=Samples(segment,false);
+                if(audio.Length==0) continue;
+                string chosen;
+                try{chosen=detector.Pick(audio,directory,language);}
+                finally{Array.Clear(audio);}
+                var engine=chosen=="bn"?(alternate??=new Speech()):this;
+                var text=engine.Recognize(segment,directory,Model.All[chosen=="bn"?3:2],chosen,token,denoise,preview).GetAwaiter().GetResult();
+                if(text.Length>0)parts.Add(text);
+            }
+            return Task.FromResult(string.Join(" ",parts));
+        }
         var samples = Samples(pcm, denoise);
         if (samples.Length == 0) return Task.FromResult("");
         try
@@ -118,5 +135,5 @@ internal sealed class Speech : IDisposable
         }
         finally { Array.Clear(samples); }
     }
-    public void Dispose() { recognizer?.Dispose(); recognizer = null; bangla?.Dispose(); bangla = null; loaded = null; }
+    public void Dispose() { alternate?.Dispose(); alternate=null; detector.Dispose(); recognizer?.Dispose(); recognizer = null; bangla?.Dispose(); bangla = null; loaded = null; }
 }
