@@ -27,11 +27,29 @@ static class Program
             }
             using var engine=new Speech();
             byte[] both=[..File.ReadAllBytes(args[2]),..new byte[32000],..File.ReadAllBytes(args[3])];
-            string result=engine.Recognize(both,args[1],Model.All[2],"en+bn",CancellationToken.None).Result;
+            string result=engine.Recognize(both,args[1],Model.All[0],"en+bn",CancellationToken.None).Result;
             Console.WriteLine(result);
             Check(System.Text.RegularExpressions.Regex.IsMatch(result,@"[a-zA-Z].*[\u0980-\u09ff]"),"Two scripts");
+            byte[] reverse=[..File.ReadAllBytes(args[3]),..new byte[32000],..File.ReadAllBytes(args[2])];
+            string preview=engine.Recognize(reverse,args[1],Model.All[0],"bn+en",CancellationToken.None,true,true).Result;
+            Console.WriteLine(preview);
+            Check(System.Text.RegularExpressions.Regex.IsMatch(preview,@"[\u0980-\u09ff].*[a-zA-Z]"),"Reverse preview");
             return;
         }
+        var pairSettings=new Settings{Language=Settings.EnglishBangla};
+        Check(pairSettings.SelectedModel==0 && pairSettings.Detection=="en+bn","Dedicated pair");
+        var legacy=new Settings{Language=Settings.Custom,Pair="bn+en"};
+        Check(legacy.SelectedModel==0 && legacy.Bilingual,"Legacy bilingual selection");
+        Check(Model.ForPhrase("en+bn","en").Folder=="v2" && Model.ForPhrase("bn+en","bn").Folder=="bn","Monolingual routing");
+        Check(Model.ForPhrase("it+en","it").Folder=="ultra","Custom language routing");
+        try { Model.ForPhrase("bn+en","fr"); throw new Exception("Unexpected third language"); } catch(InvalidDataException) {}
+        Check(new Settings{Language=Settings.AllLanguages}.Detection.Split('+').Length==26,"All language count");
+        Check(new Settings{Language=26}.SelectedModel==3 && new Settings{Language=2,Ultra=false}.SelectedModel==0,"Single language routing");
+        byte[] word = new byte[32000];
+        Array.Fill(word,(byte)10);
+        byte[] shortPair=[..word,..new byte[32000],..word];
+        Check(System.Linq.Enumerable.Count(Detector.Phrases(shortPair))==2,"Pause after short phrase");
+        Check(System.Linq.Enumerable.Count(Detector.Phrases(word))==1,"No break inside word");
         Check(Library.Identifier("Snake case current user ID.")=="current_user_id","snake case");
         Check(Library.Identifier("Camel case current user ID.")=="currentUserId","camel case");
         Check(Library.Identifier("I like camel case")=="I like camel case","literal prefix");

@@ -34,7 +34,7 @@ internal sealed class Detector : IDisposable
             double e=0;
             for(int j=i;j<i+640;j+=2){double a=BitConverter.ToInt16(pcm,j);e+=a*a;}
             quiet=e/320<10000?quiet+1:0;
-            if(quiet==34 && i-start>80000 && pcm.Length-i>24000){
+            if(quiet==34 && i-start>=38400 && pcm.Length-i>16000){
                 int end=i-9600;
                 yield return pcm[start..end];start=end;
             }

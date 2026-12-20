@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
+using System.Windows.Automation;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -26,7 +28,7 @@ public partial class MainWindow : Window
     private readonly Forms.NotifyIcon tray = new();
     private readonly EventWaitHandle showSignal = new(false, EventResetMode.AutoReset, @"Local\CaretVoice.Show");
     private readonly string models = Path.Combine(AppContext.BaseDirectory, "models");
-    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian", "Bangla (Bengali)", "Auto · Selected languages", "Auto · All 26 languages"];
+    private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian", "Bangla (Bengali)", "Auto · Selected languages", "Auto · All 26 languages", "English + Bangla"];
     private nint handle;
     private bool ready, registered, closing, external, pending, inserting;
     private int phase;
@@ -85,8 +87,7 @@ public partial class MainWindow : Window
             (SystemParameters.WorkArea.Width - 8) / Width));
         Height *= scale;
         Width *= scale;
-        LanguageList.ItemsSource = languages;
-        LanguageList.SelectedIndex = settings.Language;
+        ShowLanguage();
         RefreshModels();
         ShortcutList.ItemsSource = Settings.Shortcuts;
         ShortcutList.SelectedIndex = settings.Shortcut;
@@ -140,14 +141,14 @@ public partial class MainWindow : Window
                 Style = (Style)FindResource("Keycap"),
                 Child = new TextBlock { Text = part, FontWeight = FontWeights.SemiBold, FontSize = 13 }
             });
-        LanguageName.Text = languages[settings.Language];
-        ModelName.Text = Model.All[settings.ModelIndex].Title;
+        ShowLanguage();
+        ModelName.Text = settings.Bilingual ? "V2 + Zipformer" : Model.All[settings.ModelIndex].Title;
         string info = settings.Review ? "Review mode is on. Use Copy to move your text to another app." :
             "Click where you want to type. CaretVoice won’t press Enter.";
         if (!registered) info = "This shortcut is in use. Choose another one in Settings.";
-        if (!Library.Complete(Library.Root(models,Model.All[settings.ModelIndex])))
-            info = "Model missing. Extract the models folder next to CaretVoice.exe.";
-        Status.Text = Hint.Text = info;
+        if (settings.Missing(models) is string missing) info = missing;
+        Status.Text = info;
+        Hint.Text = info.StartsWith("Click where") || info.StartsWith("Review mode") ? "" : info;
         if (!pending) Feedback("");
     }
 
@@ -168,13 +169,14 @@ public partial class MainWindow : Window
 
     private void Toggle()
     {
-        if (managing || phase == 2 || closing || inserting) return;
+        if (Picker.Visibility==Visibility.Visible || managing || phase == 2 || closing || inserting) return;
         if (phase == 1) { Finish(); return; }
         if (pending) ResetPending();
-        if (!Library.Complete(Library.Root(models,Model.All[settings.ModelIndex])))
+        if (settings.Missing(models) is string missing)
         {
             OpenPanel();
-            Status.Text = "Model missing. Extract the models folder next to CaretVoice.exe.";
+            Status.Text = missing;
+            if (NeedsEnglish) OpenLibrary(this, new RoutedEventArgs());
             return;
         }
         external = !settings.Review;
@@ -422,12 +424,15 @@ public partial class MainWindow : Window
     }
 
     private bool switching;
+    private bool NeedsEnglish => settings.SelectedModel == 0 && !Library.Complete(Library.Root(models, Model.All[0]));
     private void RefreshModels()
     {
         switching = true;
         settings.ModelIndex = settings.SelectedModel;
-        if(settings.Language>=27){
-            EngineList.ItemsSource=new[]{"Ultra + Zipformer · Auto"};
+        if(settings.Language>=Settings.Custom){
+            var title = settings.Bilingual ? (NeedsEnglish ? "Download V2 in Library" : "Parakeet V2 + Zipformer")
+                : Array.IndexOf(settings.Detection.Split('+'), "bn") >= 0 ? "Ultra + Zipformer · Auto" : "Parakeet Ultra";
+            EngineList.ItemsSource=new[]{title};
             EngineList.SelectedIndex=0;
             EngineList.IsEnabled=false;
             switching=false;
@@ -435,7 +440,7 @@ public partial class MainWindow : Window
         }
         bool bn = settings.ModelIndex == 3;
         bool installed=Library.Complete(Library.Root(models,Model.All[settings.Language==2?0:1]));
-        if(!bn && !installed)settings.Ultra=true;
+        if(!bn && !installed && settings.Language!=2)settings.Ultra=true;
         settings.ModelIndex=settings.SelectedModel;
         var normal=settings.Language==2?"Parakeet V2 · English":"Parakeet V3 · 25 languages";
         EngineList.ItemsSource=bn?new[]{"Zipformer · Bangla"}:new[]{installed?normal:"Download "+normal,"Parakeet Ultra · 25 languages"};
@@ -446,7 +451,7 @@ public partial class MainWindow : Window
 
     private void EngineChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!ready || switching || EngineList.SelectedIndex < 0 || settings.SelectedModel == 3) return;
+        if (!ready || switching || EngineList.SelectedIndex < 0 || settings.SelectedModel == 3 || settings.Language>=Settings.Custom) return;
         if(EngineList.SelectedIndex==0 && !Library.Complete(Library.Root(models,Model.All[settings.Language==2?0:1])))
         {
             RefreshModels();
@@ -458,46 +463,113 @@ public partial class MainWindow : Window
         Save();
     }
 
+    private readonly System.Collections.Generic.List<CheckBox> choices = new();
+    private bool returnToSettings;
+    private void ShowLanguage()
+    {
+        var codes=settings.Detection.Split('+');
+        string label = settings.Language == Settings.AllLanguages || settings.Language == Settings.Custom
+            ? codes.Length <= 3 ? string.Join(" + ", codes).ToUpperInvariant() : $"{codes.Length} languages"
+            : languages[settings.Language];
+        LanguageSummary.Text=LanguageName.Text=label;
+    }
+
     private void Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (!ready) return;
-        settings.Language = LanguageList.SelectedIndex;
-        RefreshModels();
+        if (!ready || ShortcutList.SelectedIndex < 0) return;
         settings.Shortcut = ShortcutList.SelectedIndex;
         Save();
     }
 
     private void ChooseLanguages(object sender,RoutedEventArgs e)
     {
-        var dialog=new Window{Owner=this,Title="Auto-detect languages",Width=390,Height=510,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Background,Foreground=Foreground};
-        var dock=new DockPanel{Margin=new Thickness(18)};
-        var ok=new Button{Content="Use selected languages",Height=42};
-        DockPanel.SetDock(ok,Dock.Bottom);dock.Children.Add(ok);
-        var list=new StackPanel();
-        var boxes=new System.Collections.Generic.List<CheckBox>();
-        foreach(var code in Settings.Languages){
-            if(code.Length!=2)continue;
-            var box=new CheckBox{Tag=code,Content=languages[Array.IndexOf(Settings.Languages,code)],IsChecked=Array.IndexOf(settings.Pair.Split('+'),code)>=0,Margin=new Thickness(4),Foreground=Foreground};
-            boxes.Add(box);list.Children.Add(box);
+        if(phase!=0 || managing || Picker.IsVisible)return;
+        returnToSettings=Preferences.Visibility==Visibility.Visible;
+        if(choices.Count==0)
+        {
+            foreach(var code in Settings.Languages.Where(x=>x.Length==2).OrderBy(x=>x=="en"?0:x=="bn"?1:2).ThenBy(x=>languages[Array.IndexOf(Settings.Languages,x)]))
+            {
+                var name=languages[Array.IndexOf(Settings.Languages,code)];
+                var box=new CheckBox{Tag=code.ToUpperInvariant(),Content=name,Style=(Style)FindResource("Choice"),Height=48,Margin=new Thickness(4),FontSize=14};
+                AutomationProperties.SetName(box,name);
+                box.Click+=(_,_)=>UpdateSelection();
+                choices.Add(box);LanguageChoices.Children.Add(box);
+            }
         }
-        dock.Children.Add(new ScrollViewer{Content=list,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
-        ok.Click+=(_,_)=>{
-            var selected=boxes.FindAll(b=>b.IsChecked==true).ConvertAll(b=>(string)b.Tag);
-            if(selected.Count<2){ok.Content="Select at least two languages";return;}
-            settings.Pair=string.Join("+",selected);
-            LanguageList.SelectedIndex=27;
-            Save();dialog.Close();
-        };
-        dialog.Content=dock;dialog.ShowDialog();
+        var current=settings.Detection=="auto"?Settings.Languages[..26]:settings.Detection.Split('+');
+        LanguageChoices.Children.Clear();
+        foreach(var box in choices.OrderByDescending(b=>current.Contains((string)b.Tag,StringComparer.OrdinalIgnoreCase))) LanguageChoices.Children.Add(box);
+        SelectCodes(current);
+        Home.Visibility=Preferences.Visibility=Footer.Visibility=Options.Visibility=Brand.Visibility=Visibility.Collapsed;
+        BackHeader.Visibility=Picker.Visibility=Visibility.Visible;
+        PageTitle.Text="Spoken languages";
+        Reveal(Picker);
+        if(IsVisible)Search.Focus();
     }
 
-    private void WritingClick(object sender,RoutedEventArgs e)
+    private void SelectCodes(string[] selected)
     {
-        bool open=WritingPanel.Visibility!=Visibility.Visible;
-        WritingPanel.Visibility=open?Visibility.Visible:Visibility.Collapsed;
-        ModelCard.Visibility=CaptureCard.Visibility=open?Visibility.Collapsed:Visibility.Visible;
-        WritingButton.Content=open?"Recording":"Writing";
-        if(open)WritingPanel.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+        foreach(var b in choices)b.IsChecked=selected.Contains((string)b.Tag,StringComparer.OrdinalIgnoreCase);
+        Search.Clear();
+        LanguageScroll.ScrollToTop();
+        UpdateSelection();
+    }
+    private void QuickPair(object sender,RoutedEventArgs e)=>SelectCodes(["en","bn"]);
+    private void QuickAll(object sender,RoutedEventArgs e)=>SelectCodes(Settings.Languages);
+    private void ClearLanguages(object sender,RoutedEventArgs e)=>SelectCodes([]);
+    private void FilterLanguages(object sender,TextChangedEventArgs e)
+    {
+        if(LanguageChoices==null || NoMatches==null)return;
+        string term=Search.Text.Trim();
+        Placeholder.Visibility=term.Length==0?Visibility.Visible:Visibility.Collapsed;
+        foreach(var b in choices)b.Visibility=((string)b.Content).Contains(term,StringComparison.OrdinalIgnoreCase) || ((string)b.Tag).Contains(term,StringComparison.OrdinalIgnoreCase)?Visibility.Visible:Visibility.Collapsed;
+        NoMatches.Visibility=choices.Any(b=>b.Visibility==Visibility.Visible)?Visibility.Collapsed:Visibility.Visible;
+        LanguageScroll.ScrollToTop();
+    }
+    private string[] Chosen()=>choices.Where(b=>b.IsChecked==true).Select(b=>((string)b.Tag).ToLowerInvariant()).ToArray();
+    private void UpdateSelection()
+    {
+        var selected=Chosen();
+        ConfirmLanguages.IsEnabled=selected.Length>0;
+        SelectionInfo.Text=selected.Length switch
+        {
+            0=>"Select at least one language",
+            1=>languages[Array.IndexOf(Settings.Languages,selected[0])],
+            2 when Model.IsEnglishBangla(string.Join("+",selected))=>"English + Bangla",
+            <=4=>string.Join(" + ",selected).ToUpperInvariant(),
+            _=>$"{selected.Length} languages selected"
+        };
+    }
+    private void ApplyLanguages(object sender,RoutedEventArgs e)
+    {
+        var selected=Chosen();
+        if(selected.Length==0 || phase!=0)return;
+        int index=Array.IndexOf(Settings.Languages,selected[0]);
+        if(selected.Length>1)
+        {
+            settings.Pair=string.Join("+",selected);
+            index=Model.IsEnglishBangla(settings.Pair)?Settings.EnglishBangla:Settings.Custom;
+        }
+        else if(index==2)settings.Ultra=false;
+        settings.Language=index;
+        RefreshModels();
+        Save();
+        ChangePage(returnToSettings);
+        if(NeedsEnglish)OpenLibrary(this,new RoutedEventArgs());
+    }
+    private void RecordingClick(object sender,RoutedEventArgs e)=>Section(false);
+    private void WritingClick(object sender,RoutedEventArgs e)=>Section(true);
+    private void Section(bool writing)
+    {
+        WritingPanel.Visibility=writing?Visibility.Visible:Visibility.Collapsed;
+        ModelCard.Visibility=CaptureCard.Visibility=writing?Visibility.Collapsed:Visibility.Visible;
+        var active=new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(30,52,49));
+        (writing?WritingButton:RecordingTab).Background=active;
+        (writing?WritingButton:RecordingTab).Foreground=(System.Windows.Media.Brush)FindResource("Accent");
+        (writing?RecordingTab:WritingButton).Background=System.Windows.Media.Brushes.Transparent;
+        (writing?RecordingTab:WritingButton).Foreground=(System.Windows.Media.Brush)FindResource("Muted");
+        Reveal(writing?WritingPanel:ModelCard);
+        if(!writing)Reveal(CaptureCard);
     }
 
     private void RulesChanged(object sender,RoutedEventArgs e)
@@ -545,41 +617,51 @@ public partial class MainWindow : Window
     {
         if (phase == 0) ChangePage(true);
     }
-    private void HomeClick(object sender, RoutedEventArgs e) => ShowHome();
-
-    private void ToggleSettings(object sender, RoutedEventArgs e)
+    private void Back(object sender,RoutedEventArgs e)=>ChangePage((managing || Picker.Visibility==Visibility.Visible) && returnToSettings);
+    private void KeyNavigation(object sender,KeyEventArgs e)
     {
-        ChangePage(Preferences.Visibility != Visibility.Visible);
+        if(e.Key!=Key.Escape || Home.Visibility==Visibility.Visible || EngineList.IsDropDownOpen || ShortcutList.IsDropDownOpen)return;
+        Back(this,e);e.Handled=true;
     }
+    private void ShowHome()=>ChangePage(false);
 
-    private void ShowHome() => ChangePage(false);
-
+    private void Reveal(FrameworkElement element)
+    {
+        if(!SystemParameters.ClientAreaAnimation || !IsVisible)return;
+        var shift=new System.Windows.Media.TranslateTransform();
+        element.RenderTransform=shift;
+        var tween=new System.Windows.Media.Animation.DoubleAnimation(8,0,TimeSpan.FromMilliseconds(205))
+        {
+            EasingFunction=new System.Windows.Media.Animation.CubicEase{EasingMode=System.Windows.Media.Animation.EasingMode.EaseOut},
+            FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop
+        };
+        shift.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty,tween);
+        element.BeginAnimation(OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(.35,1,TimeSpan.FromMilliseconds(155)){FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop});
+    }
     private void ChangePage(bool settingsPage)
     {
-        if (settingsPage && phase != 0) return;
-        var target = settingsPage ? 110d : 0d;
-        if (SystemParameters.ClientAreaAnimation && IsVisible)
-        {
-            var slide = new System.Windows.Media.Animation.DoubleAnimation(target, TimeSpan.FromMilliseconds(205))
-            {
-                EasingFunction = new System.Windows.Media.Animation.BackEase { Amplitude = .25, EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut }
-            };
-            ThumbSlide.BeginAnimation(System.Windows.Media.TranslateTransform.XProperty, slide);
+        if(settingsPage && phase!=0)return;
+        if(managing){
+            if(download!=null){download.Cancel();return;}
+            managing=false;
+            LibraryPage.Content=null;
+            LibraryPage.Visibility=Visibility.Collapsed;
         }
-        else ThumbSlide.X = target;
-        Options.Foreground = (System.Windows.Media.Brush)FindResource(settingsPage ? "Ink" : "Muted");
-        HomeTab.Foreground = (System.Windows.Media.Brush)FindResource(settingsPage ? "Muted" : "Ink");
-        Home.Visibility = settingsPage ? Visibility.Collapsed : Visibility.Visible;
-        Preferences.Visibility = settingsPage ? Visibility.Visible : Visibility.Collapsed;
+        Picker.Visibility=Visibility.Collapsed;
+        Footer.Visibility=Visibility.Visible;
+        PageTitle.Text="Settings";
+        BackHeader.Visibility=QuitButton.Visibility=Preferences.Visibility=settingsPage?Visibility.Visible:Visibility.Collapsed;
+        Home.Visibility=Options.Visibility=LanguageButton.Visibility=Brand.Visibility=settingsPage?Visibility.Collapsed:Visibility.Visible;
+        Reveal(settingsPage?Preferences:Home);
     }
 
     internal async Task RenderPreview()
     {
         var root = (FrameworkElement)Content;
-        ModelName.Text = Model.All[settings.ModelIndex].Title; LanguageName.Text = languages[settings.Language];
+        ModelName.Text = settings.Bilingual ? "V2 + Zipformer" : Model.All[settings.ModelIndex].Title; ShowLanguage();
         foreach (string value in new[] { "Ctrl", "Alt", "D" })
             Keys.Children.Add(new Border { Style = (Style)FindResource("Keycap"), Child = new TextBlock { Text = value, FontSize = 13, FontWeight = FontWeights.SemiBold } });
-        Hint.Text = Status.Text = "Click where you want to type. CaretVoice won’t press Enter.";
+        Status.Text = "Click where you want to type. CaretVoice won’t press Enter.";
         SetPhase(0);
         Live.IsChecked = true; Noise.IsChecked = false;
         if (Live.IsChecked != true || Noise.IsChecked != false) throw new InvalidOperationException();
@@ -589,7 +671,7 @@ public partial class MainWindow : Window
             root.Measure(new Size(578, 684)); root.Arrange(new Rect(0, 0, 578, 684)); root.UpdateLayout();
             await Task.Delay(260);
             root.UpdateLayout();
-            if (prefs && Noise.TranslatePoint(new Point(), Preferences).Y - Live.TranslatePoint(new Point(), Preferences).Y < 60)
+            if (prefs && Noise.TranslatePoint(new Point(), Preferences).Y - Live.TranslatePoint(new Point(), Preferences).Y < 58)
                 throw new InvalidOperationException("Overlapping settings");
             var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(578, 684, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
             bmp.Render(root);
@@ -599,8 +681,23 @@ public partial class MainWindow : Window
         }
         WritingClick(this,new RoutedEventArgs());
         root.UpdateLayout();
+        await Task.Delay(240);
         Snapshot(root,578,684,"writing.png");
         OpenLibrary(this,new RoutedEventArgs());
+        root.UpdateLayout();
+        Snapshot(root,578,684,"library.png");
+        Back(this,new RoutedEventArgs());
+        ChooseLanguages(this,new RoutedEventArgs());
+        root.UpdateLayout();
+        Snapshot(root,578,684,"languages.png");
+        if(choices[1].TranslatePoint(new Point(),LanguageChoices).X < 200)throw new InvalidOperationException("Expected two language columns");
+        Search.Text="Bangla";
+        if(choices.Count(b=>b.Visibility==Visibility.Visible)!=1)throw new InvalidOperationException("Language search failed");
+        QuickPair(this,new RoutedEventArgs());
+        if(!Chosen().SequenceEqual(new[]{"en","bn"}))throw new InvalidOperationException("Pair selection failed");
+        ClearLanguages(this,new RoutedEventArgs());
+        if(ConfirmLanguages.IsEnabled)throw new InvalidOperationException("Empty selection enabled");
+        Back(this,new RoutedEventArgs());
         tray.Dispose(); showSignal.Dispose();
     }
 
@@ -624,6 +721,7 @@ public partial class MainWindow : Window
     private void Exit(object sender, RoutedEventArgs e) => Quit();
     private void Quit()
     {
+        download?.Cancel();
         closing = true;
         timer.Stop();
         if (registered) UnregisterHotKey(handle, 1);

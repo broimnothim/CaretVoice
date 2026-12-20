@@ -1,13 +1,13 @@
-# CaretVoice 0.8.0
+# CaretVoice 0.8.3
 
-Open Settings → Choose languages to enable offline detection. English and Bangla are preselected. For the full set, select Auto · All 26 languages. Pause for about one second between languages. Short phrases and mid-sentence switches can be misclassified. Whisper Base scores candidate languages, then Zipformer handles Bangla and Parakeet Ultra handles European speech. Parakeet may still produce other languages. This mode uses more CPU and memory. Bangla insertion uses Ctrl+V and replaces the clipboard contents. Enable review mode to avoid automatic clipboard writes.
+**English + Bangla** now routes English to Parakeet V2 and Bangla to Zipformer. To try it, open **Settings → Spoken languages → English + Bangla → Apply selection**. Download Parakeet V2 once from **Settings → Library** (about 482 MB). Bilingual mode never falls back to Ultra.
 
-Fixed corrupted Bangla insertion in compatible Unicode text fields.
+- Search languages, choose one to skip detection or combine several. Your current selections appear first.
+- Switch between Recording, Writing and Library without opening a separate window.
+- Shorter phrases can now trigger a language change after a pause.
 
-Extract the Windows x64 ZIP to a new folder. Keep the models folder next to CaretVoice.exe.
+Pause for about one second between languages. Short clips and mid-sentence switches can still be misclassified. Bangla insertion replaces clipboard contents. Enable review mode if you prefer to copy manually.
 
-- Parakeet Ultra and Bangla Zipformer are included for offline use.
-- Download Parakeet V2 and V3 separately under Settings → Library. CaretVoice verifies each download before installation.
-- Use Settings → Writing to dictate code identifiers, review terminal dictation, add personal replacements, correct the current recording by voice and optionally keep the last ten results in memory until you quit.
+## Install on Windows x64
 
-This build is unsigned. No account is required for dictation.
+Quit the previous version from the tray, extract the whole ZIP to a new folder and run CaretVoice.exe. Keep the models folder and DLLs together with the executable. The unsigned build includes Parakeet Ultra, Bangla Zipformer and the offline language detector. Parakeet V2 and V3 are optional downloads. Dictation runs locally.

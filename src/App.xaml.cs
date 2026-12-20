@@ -57,8 +57,10 @@ public partial class App : Application
             reader.ReadExactly(audio);
             using var speech = new Speech();
             var options = Settings.Load();
-            var text = await speech.Recognize(audio, Path.Combine(AppContext.BaseDirectory, "models"),
-                Model.All[options.SelectedModel<2 && !Library.Complete(Library.Root(Path.Combine(AppContext.BaseDirectory,"models"),Model.All[options.SelectedModel]))?2:options.SelectedModel], options.Detection, CancellationToken.None, options.ReduceNoise);
+            var directory = Path.Combine(AppContext.BaseDirectory, "models");
+            if (options.SelectedModel == 1 && !Library.Complete(Library.Root(directory,Model.All[1]))) options.Ultra = true;
+            if (options.Missing(directory) is string missing) throw new InvalidDataException(missing);
+            var text = await speech.Recognize(audio, directory, Model.All[options.SelectedModel], options.Detection, CancellationToken.None, options.ReduceNoise);
             using var output = new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false));
             output.WriteLine(text);
             Shutdown(text == "" ? 2 : 0);

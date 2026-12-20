@@ -10,6 +10,14 @@ namespace CaretVoice;
 internal record Model(string Folder)
 {
     internal static readonly Model[] All = [new("v2"), new("v3"), new("ultra"), new("bn")];
+    internal static bool IsEnglishBangla(string language) => language is "en+bn" or "bn+en";
+    internal static Model ForPhrase(string languages, string chosen)
+    {
+        if (Array.IndexOf(languages.Split('+'), chosen) < 0)
+            throw new InvalidDataException("Detected language is outside the selection.");
+        if (chosen == "bn") return All[3];
+        return IsEnglishBangla(languages) ? All[0] : All[2];
+    }
     internal static int Select(string lang, bool ultra) => lang == "bn" ? 3 : ultra ? 2 : lang == "en" ? 0 : 1;
     public string Title => Folder switch { "v2" => "Parakeet V2", "v3" => "Parakeet V3", "ultra" => "Parakeet Ultra", _ => "Zipformer BN" };
     public string FileName => Path.Combine(Folder, Folder == "bn" ? "encoder.onnx" : "encoder.int8.onnx");
@@ -95,7 +103,7 @@ internal sealed class Speech : IDisposable
         token.ThrowIfCancellationRequested();
         if(language.Contains('+')){
             var parts=new System.Collections.Generic.List<string>();
-            foreach(var segment in preview ? new[]{pcm} : Detector.Phrases(pcm)){
+            foreach(var segment in Detector.Phrases(pcm)){
                 token.ThrowIfCancellationRequested();
                 var audio=Samples(segment,false);
                 if(audio.Length==0) continue;
@@ -103,7 +111,7 @@ internal sealed class Speech : IDisposable
                 try{chosen=detector.Pick(audio,directory,language);}
                 finally{Array.Clear(audio);}
                 var engine=chosen=="bn"?(alternate??=new Speech()):this;
-                var text=engine.Recognize(segment,directory,Model.All[chosen=="bn"?3:2],chosen,token,denoise,preview).GetAwaiter().GetResult();
+                var text=engine.Recognize(segment,directory,Model.ForPhrase(language,chosen),chosen,token,denoise,preview).GetAwaiter().GetResult();
                 if(text.Length>0)parts.Add(text);
             }
             return Task.FromResult(string.Join(" ",parts));
