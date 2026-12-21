@@ -41,7 +41,7 @@ public partial class MainWindow
         var modelsPanel=new StackPanel();
         panel.Children.Add(Card(modelsPanel));
         modelsPanel.Children.Add(Text("Speech models",true));
-        modelsPanel.Children.Add(Text("Included with CaretVoice   ·   Parakeet Ultra and Bangla Zipformer"));
+        modelsPanel.Children.Add(Text("Included   ·   Parakeet V2, Ultra and Bangla Zipformer"));
         var status=Text(NeedsEnglish ? "Download Parakeet V2 to use "+languages[settings.Language]+"." : "Downloads need internet. Dictation works offline.");
         status.Margin=new Thickness(0,16,0,0);
         foreach(var index in new[]{0,1})

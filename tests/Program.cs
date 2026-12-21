@@ -17,6 +17,17 @@ static class Program
     [STAThread]
     static void Main(string[] args)
     {
+        if(args.Length==4 && args[0]=="--switch"){
+            var cfg=new Settings{Language=Settings.EnglishBangla,Ultra=true};
+            using var engine=new Speech();
+            foreach(var pair in new[]{(args[2],"en","[A-Za-z]"),(args[3],"bn",@"[\u0980-\u09ff]"),(args[2],"en","[A-Za-z]")}){
+                cfg.SwitchSingleLanguage();
+                Check(cfg.Missing(args[1])==null && cfg.Detection==pair.Item2 && cfg.SelectedModel==(pair.Item2=="en"?0:3),"Model ready for "+pair.Item2);
+                var result=engine.Recognize(File.ReadAllBytes(pair.Item1),args[1],Model.All[cfg.SelectedModel],cfg.Detection,CancellationToken.None).Result;
+                Check(System.Text.RegularExpressions.Regex.IsMatch(result,pair.Item3),"Expected script for "+pair.Item2);
+            }
+            return;
+        }
         if(args.Length==4 && args[0]=="--detect"){
             using var lid=new Detector();
             foreach(var pair in new[]{(args[2],"en"),(args[3],"bn")}){
@@ -37,11 +48,23 @@ static class Program
             return;
         }
         var pairSettings=new Settings{Language=Settings.EnglishBangla};
+        var quick = new Settings{Language=Settings.EnglishBangla,Ultra=false};
+        quick.SwitchSingleLanguage();
+        Check(quick.Detection=="en" && quick.SelectedModel==0,"Quick switch from pair to English V2");
+        quick.SwitchSingleLanguage();
+        Check(quick.Detection=="bn" && quick.SelectedModel==3 && !quick.Bilingual,"Quick switch to Bangla only");
+        quick.SwitchSingleLanguage();
+        Check(quick.Detection=="en" && quick.SelectedModel==0,"Quick switch always returns to V2");
+        quick.Language=0;
+        quick.SwitchSingleLanguage();
+        Check(quick.Detection=="it","Other language selections are unchanged");
         Check(pairSettings.SelectedModel==0 && pairSettings.Detection=="en+bn","Dedicated pair");
         var legacy=new Settings{Language=Settings.Custom,Pair="bn+en"};
         Check(legacy.SelectedModel==0 && legacy.Bilingual,"Legacy bilingual selection");
         Check(Model.ForPhrase("en+bn","en").Folder=="v2" && Model.ForPhrase("bn+en","bn").Folder=="bn","Monolingual routing");
         Check(Model.ForPhrase("it+en","it").Folder=="ultra","Custom language routing");
+        Check(Model.ForPhrase("it+en","en").Folder=="v2" && Model.Select("en",true)==0,"English always uses V2");
+        Check(new Settings { Language=Settings.AllLanguages }.ModelLabel=="V2 + Ultra + Zipformer","Automatic model label");
         try { Model.ForPhrase("bn+en","fr"); throw new Exception("Unexpected third language"); } catch(InvalidDataException) {}
         Check(new Settings{Language=Settings.AllLanguages}.Detection.Split('+').Length==26,"All language count");
         Check(new Settings{Language=26}.SelectedModel==3 && new Settings{Language=2,Ultra=false}.SelectedModel==0,"Single language routing");

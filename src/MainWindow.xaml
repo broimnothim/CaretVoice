@@ -62,7 +62,10 @@
      </Grid>
     </Border>
     <Grid Grid.Row="1" Margin="3,0">
-     <TextBlock Text="Global shortcut" FontSize="15" FontWeight="SemiBold"/>
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock Text="Global shortcut" FontSize="15" FontWeight="SemiBold"/>
+      <TextBlock x:Name="SwitchHint" FontSize="11.5" Foreground="{StaticResource Muted}" Margin="0,3,0,0" Visibility="Collapsed"/>
+     </StackPanel>
      <StackPanel x:Name="Keys" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center"/>
     </Grid>
     <Border Grid.Row="2" Background="#1B1C20" CornerRadius="17" BorderThickness="1" BorderBrush="#2C2D32" Margin="0,0,0,6">
@@ -197,7 +200,7 @@
    <ScrollViewer Grid.Row="1" Grid.RowSpan="2" x:Name="LibraryPage" Margin="24,0" VerticalScrollBarVisibility="Auto" Visibility="Collapsed"/>
    <Grid x:Name="Picker" Grid.Row="1" Grid.RowSpan="2" Margin="24,0" Visibility="Collapsed">
     <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="54"/><RowDefinition Height="54"/><RowDefinition/><RowDefinition Height="80"/></Grid.RowDefinitions>
-    <TextBlock Text="Pick one language or pause between phrases to switch." VerticalAlignment="Top" Foreground="{StaticResource Muted}"/>
+    <TextBlock Text="For manual switching, pick English or Bangla and right-click the floating mic." VerticalAlignment="Top" Foreground="{StaticResource Muted}"/>
     <Border Grid.Row="1" Background="#1B1C20" CornerRadius="12" BorderBrush="#37383F" BorderThickness="1" Height="46" Padding="16,0">
      <DockPanel>
       <TextBlock Text="&#xE721;" Style="{StaticResource Glyph}"/>

@@ -24,11 +24,14 @@ internal sealed class Settings
         _ => Languages[Language]
     };
     internal bool Bilingual => Model.IsEnglishBangla(Detection);
-    internal int SelectedModel => Bilingual ? 0 : Language>=Custom ? 2 : Model.Select(Detection, Ultra);
+    internal bool UsesEnglish => Array.IndexOf(Detection.Split('+'), "en") >= 0;
+    internal int SelectedModel => Bilingual ? 0 : Model.Select(Detection, Language >= Custom || Ultra);
+    internal string ModelLabel => Bilingual ? "V2 + Zipformer" : !Detection.Contains('+') ? Model.All[SelectedModel].Title :
+        (UsesEnglish ? "V2 + " : "") + "Ultra" + (Array.IndexOf(Detection.Split('+'), "bn") >= 0 ? " + Zipformer" : "");
     internal string? Missing(string directory)
     {
         bool Ready(int index) => Library.Complete(Library.Root(directory, Model.All[index]));
-        if (SelectedModel == 0 && !Ready(0))
+        if (UsesEnglish && !Ready(0))
             return "Download Parakeet V2 (English) in Settings → Library first.";
         if (!Ready(SelectedModel) || (Array.IndexOf(Detection.Split('+'), "bn") >= 0 && !Ready(3)))
             return "Model missing. Extract the complete models folder next to CaretVoice.exe.";
@@ -38,6 +41,14 @@ internal sealed class Settings
     }
     public int Shortcut { get; set; }
     public bool Floating { get; set; } = true;
+    internal bool CanQuickSwitch => Detection is "en" or "bn" || Bilingual;
+    internal void SwitchSingleLanguage()
+    {
+        if (!CanQuickSwitch) return;
+        bool toEnglish = Detection != "en";
+        Language = Array.IndexOf(Languages, toEnglish ? "en" : "bn");
+        ModelIndex = SelectedModel;
+    }
     public bool Live { get; set; } = true;
     public bool ReduceNoise { get; set; } = true;
     public bool AutoStop { get; set; }
@@ -73,7 +84,9 @@ internal sealed class Settings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(PathName)!);
-            File.WriteAllText(PathName, JsonSerializer.Serialize(this));
+            string temporary = PathName + ".tmp";
+            File.WriteAllText(temporary, JsonSerializer.Serialize(this));
+            File.Move(temporary, PathName, true);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }

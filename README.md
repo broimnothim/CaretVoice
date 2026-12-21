@@ -6,45 +6,62 @@
 
 **Offline voice typing for Windows 11**
 
-Put the cursor in a text box. Press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd>, speak, then press again.<br>
-CaretVoice types the finished transcript and leaves the message for you to send.
+Click a text field, press <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>D</kbd> and speak.<br>
+Press again to insert the transcript at your cursor. You decide when to send it.
 
-[**Download CaretVoice 0.8.3 for Windows x64**](https://github.com/broimnothim/CaretVoice/releases/download/v0.8.3/CaretVoice-0.8.3-win-x64.zip) · [SHA-256](https://github.com/broimnothim/CaretVoice/releases/download/v0.8.3/SHA256SUMS.txt) · [Releases](https://github.com/broimnothim/CaretVoice/releases)
+[**Download CaretVoice 0.8.5 for Windows x64**](https://github.com/broimnothim/CaretVoice/releases/download/v0.8.5/CaretVoice-0.8.5-win-x64.zip) · [SHA-256](https://github.com/broimnothim/CaretVoice/releases/download/v0.8.5/SHA256SUMS.txt) · [Release notes](https://github.com/broimnothim/CaretVoice/releases/tag/v0.8.5)
+
+~1.55 GB download · Runs on CPU · No account or API key
 
 [![Windows checks](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml/badge.svg)](https://github.com/broimnothim/CaretVoice/actions/workflows/checks.yml)
 [![License](https://img.shields.io/badge/license-MIT-106858)](LICENSE)
 
-<img src="docs/home-083.png" width="430" alt="CaretVoice dictation panel with an editable transcript and recording controls">
+<img src="docs/home-085.png" width="430" alt="CaretVoice with English selected and the floating microphone enabled">
 
 </div>
 
-## Offline language detection
+## What's new in 0.8.5
 
-In 0.8.3, open Settings → Spoken languages. Select **English + Bangla** and click **Apply selection** to restrict detection to those two languages. English uses Parakeet V2, Bangla uses Zipformer. If V2 is missing, download it once from Settings → Library. Bilingual mode never substitutes Ultra. Select Clear and tick just English or Bangla to skip detection entirely.
-
-Pause about a second between languages. Short phrases and mid-sentence switches can be misclassified. In other multi-language selections, CaretVoice compares Whisper Base scores among the selected languages for routing, then Zipformer handles Bangla and Parakeet Ultra handles European speech. Ultra can still produce words in other languages. Bangla insertion uses Ctrl+V and replaces clipboard contents. Enable review mode to avoid automatic clipboard writes.
-
+- **English is ready on first launch.** The ZIP includes Parakeet V2. CaretVoice uses it for English dictation and for English phrases detected in a selection of languages.
+- **Switch between English and Bangla** with <kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>B</kbd> or a right-click on the floating mic between recordings.
+- **Move the mic** by dragging it to the edge of your screen. The stop and cancel buttons now highlight within their rounded outlines.
 
 ## Start dictating
 
-1. Extract the Windows build or build from source. The executable needs its models folder.
-2. Quit any earlier version from the tray. Extract the whole ZIP to a new folder, keeping `models` next to `CaretVoice.exe`.
-3. Start `CaretVoice.exe` and choose your spoken language in Settings. The model loads when dictation starts and is released after transcription or cancellation, reducing idle memory use. Loading may take several seconds on each dictation.
-4. Try the shortcut or floating mic in the included `Test.html`. Each recording can last up to two minutes. Stop to insert, or cancel with ×.
+1. Quit any earlier version from the system tray. Extract the entire ZIP into a new folder. Keep the DLLs and `models` next to `CaretVoice.exe`.
+2. Run `CaretVoice.exe`. Under **Settings → Spoken languages**, select your language and click **Apply selection**.
+3. Open the included `Test.html`, click its text box and start recording with the mic or **Ctrl + Alt + D**. Allow microphone access for desktop apps if prompted.
+4. Press the shortcut again to insert your words, or click **×** to discard the recording. Each recording can last up to two minutes.
 
-The unsigned Windows x64 build runs on the CPU. Enable microphone access for desktop apps. If model loading fails, check the extracted files and the [Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
+The Windows x64 build is unsigned. Loading a model at the start of a recording can take several seconds. CaretVoice releases the model after transcription or cancellation to reduce idle memory use. If loading fails, check the extracted files and the [Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist).
 
-## Bangla and Parakeet Ultra
+## Choose how to switch languages
 
-**Bangla (বাংলা)** is included in the Windows download. Choose **Settings → Spoken languages → Clear → Bangla (Bengali) → Apply selection**. CaretVoice switches to Zipformer automatically for live captions and the final transcript. Select another language to return to Parakeet.
+| What you want | What to select in Settings → Spoken languages |
+| --- | --- |
+| Dictate in one language | Click **Clear**, select one language and apply. This skips detection. |
+| Switch manually between English and Bangla (বাংলা) | Start with either language. Between recordings, right-click the mic or press **Ctrl + Alt + B**. A brief label confirms the new language. |
+| Detect English and Bangla automatically | Select **English + Bangla** and apply. The first manual switch from this pair selects English. Select the pair again to resume automatic detection. |
+| Detect another combination | Select only the languages you speak and apply. The detector chooses among those languages. |
 
-**Parakeet Ultra** is the default for 25 European languages. Open **Settings → Library** to download Parakeet V2 (English, 482 MB) or V3 (multilingual, 488 MB). Downloads come directly from the sherpa-onnx GitHub release. The app verifies SHA-256 before extracting into `%LOCALAPPDATA%\CaretVoice\models`. Select a single European language and choose an installed model under **Speech model**. V2 is for English. V3 is available for other European languages.
+Pause about a second between languages. Short phrases and mid-sentence switches can be misclassified. **Bangla insertion replaces the clipboard contents** because it uses Ctrl+V. Turn on **Review before inserting** to copy the text yourself.
+
+### Offline models
+
+| Model | Used for | Availability |
+| --- | --- | --- |
+| Parakeet V2 | English | Included |
+| Bangla Zipformer | Bangla | Included |
+| Parakeet Ultra | Other supported European languages by default | Included |
+| Whisper Base | Comparing the selected languages for automatic detection | Included |
+| Parakeet V3 | Optional alternative for other European languages | Download in **Settings → Library** |
+
+Dictation works offline. Optional model downloads require internet access and are verified against SHA-256 checksums. If V2 is missing, restore it in **Settings → Library**. CaretVoice won't silently substitute Ultra for English in the English + Bangla pair.
 
 ## Settings → Writing
 
 - **Code dictation** converts a whole recording beginning with snake case, camel case, Pascal case or kebab case. For example, “camel case active user ID” becomes `activeUserId`.
 - **Review in terminals** keeps dictation in the panel for recognized Windows Terminal, PowerShell and Command Prompt processes. Embedded terminals in other apps may not be recognized.
-
 - **Personal dictionary** applies literal replacements to the final result. Enter one rule per line, such as `carrot voice => CaretVoice`. Rules are stored in the local settings file.
 - **Voice corrections** are optional. Say “scratch that” or “cancella ultima frase” to discard the preceding sentence in the current recording. Say “insert comma” or “inserisci virgola” for punctuation. Commands never edit earlier messages.
 - **Session history** is off by default. When enabled, it keeps up to ten final transcripts in memory. Under **Settings → Library**, select a result to copy it. Clear the list, turn history off or quit from the tray to discard the history.
@@ -61,9 +78,9 @@ The unsigned Windows x64 build runs on the CPU. Enable microphone access for des
 <details>
 <summary>Recording, languages, writing and the model library</summary>
 
-<img src="docs/settings-083.png" width="46%" alt="Recording settings"> <img src="docs/languages-083.png" width="46%" alt="Search and select spoken languages">
+<img src="docs/settings-085.png" width="46%" alt="Recording settings"> <img src="docs/languages-085.png" width="46%" alt="Search and select spoken languages">
 
-<img src="docs/writing-083.png" width="46%" alt="Writing settings and dictionary"> <img src="docs/library-083.png" width="46%" alt="Model library and session history">
+<img src="docs/writing-085.png" width="46%" alt="Writing settings and dictionary"> <img src="docs/library-085.png" width="46%" alt="Model library and session history">
 
 </details>
 
@@ -98,7 +115,7 @@ The script restores locked packages, publishes a self-contained executable and v
 dotnet run --project tests -c Release
 ```
 
-The checks cover text cleanup, silence, click rejection, noise attenuation, foreground retention and pause detection. See [Contributing](CONTRIBUTING.md) for speech and editor tests and [Security](SECURITY.md) for private reports.
+The checks cover English and Bangla model selection, quick switching, text cleanup, silence, click rejection, noise attenuation, foreground retention and pause detection. See [Contributing](CONTRIBUTING.md) for speech and editor tests and [Security](SECURITY.md) for private reports.
 
 ## License
 

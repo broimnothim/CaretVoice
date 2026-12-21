@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private readonly string[] languages = ["Italian", "Auto-detect · 25 languages", "English", "Spanish", "French", "German", "Portuguese", "Bulgarian", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Finnish", "Greek", "Hungarian", "Latvian", "Lithuanian", "Maltese", "Polish", "Romanian", "Russian", "Slovak", "Slovenian", "Swedish", "Ukrainian", "Bangla (Bengali)", "Auto · Selected languages", "Auto · All 26 languages", "English + Bangla"];
     private nint handle;
     private bool ready, registered, closing, external, pending, inserting;
+    private bool switchRegistered;
     private int phase;
     private Recorder? recorder;
     private Task loading = Task.CompletedTask;
@@ -100,6 +101,7 @@ public partial class MainWindow : Window
         Terminal.IsChecked=settings.Terminal;
         Identifiers.IsChecked=settings.Identifiers;
         pill.Toggle += () => { if (pending) InsertAgain(); else Toggle(); };
+        pill.SwitchLanguage += SwitchLanguage;
         pill.Abort += () => { if (pending) ResetPending(); else CancelJob(); };
         timer.Tick += Tick;
         SourceInitialized += (_, _) =>
@@ -124,6 +126,7 @@ public partial class MainWindow : Window
         tray.Text = "CaretVoice";
         tray.ContextMenuStrip = new Forms.ContextMenuStrip();
         tray.ContextMenuStrip.Items.Add("Open CaretVoice", null, (_, _) => OpenPanel());
+        tray.ContextMenuStrip.Items.Add("Switch English / Bangla", null, (_, _) => SwitchLanguage());
         tray.ContextMenuStrip.Items.Add("Quit", null, (_, _) => Quit());
         tray.MouseClick += (_, e) => { if (e.Button == Forms.MouseButtons.Left) OpenPanel(); };
         tray.Visible = true;
@@ -134,6 +137,17 @@ public partial class MainWindow : Window
         if (registered) UnregisterHotKey(handle, 1);
         uint key = settings.Shortcut switch { 0 => 0x44, 1 => 0x4A, _ => 0x78 };
         registered = RegisterHotKey(handle, 1, settings.Shortcut == 2 ? 0x4006u : 0x4003u, key);
+        if (switchRegistered && !settings.CanQuickSwitch)
+        {
+            UnregisterHotKey(handle, 2);
+            switchRegistered = false;
+        }
+        if (settings.CanQuickSwitch && !switchRegistered)
+            switchRegistered = RegisterHotKey(handle, 2, 0x4003, 0x42);
+        SwitchHint.Text = settings.CanQuickSwitch
+            ? (switchRegistered ? "Ctrl + Alt + B  ·  English / Bangla" : "Right-click the mic to switch English / Bangla")
+            : "";
+        SwitchHint.Visibility = settings.CanQuickSwitch ? Visibility.Visible : Visibility.Collapsed;
         Keys.Children.Clear();
         foreach (var part in Settings.Shortcuts[settings.Shortcut].Split(" + "))
             Keys.Children.Add(new Border
@@ -142,7 +156,7 @@ public partial class MainWindow : Window
                 Child = new TextBlock { Text = part, FontWeight = FontWeights.SemiBold, FontSize = 13 }
             });
         ShowLanguage();
-        ModelName.Text = settings.Bilingual ? "V2 + Zipformer" : Model.All[settings.ModelIndex].Title;
+        ModelName.Text = settings.ModelLabel;
         string info = settings.Review ? "Review mode is on. Use Copy to move your text to another app." :
             "Click where you want to type. CaretVoice won’t press Enter.";
         if (!registered) info = "This shortcut is in use. Choose another one in Settings.";
@@ -152,12 +166,28 @@ public partial class MainWindow : Window
         if (!pending) Feedback("");
     }
 
+    private void SwitchLanguage()
+    {
+        if (closing || inserting || pending || phase != 0 || managing || Picker.IsVisible) return;
+        if (!settings.CanQuickSwitch) { Feedback("Select EN or BN"); return; }
+        settings.SwitchSingleLanguage();
+        RefreshModels();
+        Save();
+        Feedback(settings.Detection == "en" ? "English" : "Bangla");
+    }
+
     private nint HotKey(nint h, int msg, nint w, nint l, ref bool handled)
     {
         if (msg == 0x21 && Record.IsMouseOver && Record.IsEnabled)
         {
             handled = true;
             return 3;
+        }
+        if (msg == 0x0312 && w == 2)
+        {
+            handled = true;
+            SwitchLanguage();
+            return 0;
         }
         if (msg == 0x0312 && w == 1)
         {
@@ -383,7 +413,9 @@ public partial class MainWindow : Window
     private void Feedback(string text)
     {
         hideFeedback = text == "" ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(2);
-        pill.Update(0, text, "Dictate in the active field  ·  " + Settings.Shortcuts[settings.Shortcut]);
+        var hint = "Drag to move · " + Settings.Shortcuts[settings.Shortcut] + " to dictate";
+        if (settings.CanQuickSwitch) hint += "\n" + LanguageName.Text + " · Right-click to switch English / Bangla";
+        pill.Update(0, text, hint);
         if (settings.Floating || text != "") { if (!pill.IsVisible) pill.Show(); }
         else pill.Hide();
     }
@@ -424,14 +456,13 @@ public partial class MainWindow : Window
     }
 
     private bool switching;
-    private bool NeedsEnglish => settings.SelectedModel == 0 && !Library.Complete(Library.Root(models, Model.All[0]));
+    private bool NeedsEnglish => settings.UsesEnglish && !Library.Complete(Library.Root(models, Model.All[0]));
     private void RefreshModels()
     {
         switching = true;
         settings.ModelIndex = settings.SelectedModel;
-        if(settings.Language>=Settings.Custom){
-            var title = settings.Bilingual ? (NeedsEnglish ? "Download V2 in Library" : "Parakeet V2 + Zipformer")
-                : Array.IndexOf(settings.Detection.Split('+'), "bn") >= 0 ? "Ultra + Zipformer · Auto" : "Parakeet Ultra";
+        if(settings.Language==2 || settings.Language>=Settings.Custom){
+            var title = NeedsEnglish ? "Download V2 in Library" : settings.Language == 2 ? "Parakeet V2 · English" : settings.ModelLabel;
             EngineList.ItemsSource=new[]{title};
             EngineList.SelectedIndex=0;
             EngineList.IsEnabled=false;
@@ -439,10 +470,10 @@ public partial class MainWindow : Window
             return;
         }
         bool bn = settings.ModelIndex == 3;
-        bool installed=Library.Complete(Library.Root(models,Model.All[settings.Language==2?0:1]));
-        if(!bn && !installed && settings.Language!=2)settings.Ultra=true;
+        bool installed=Library.Complete(Library.Root(models,Model.All[1]));
+        if(!bn && !installed)settings.Ultra=true;
         settings.ModelIndex=settings.SelectedModel;
-        var normal=settings.Language==2?"Parakeet V2 · English":"Parakeet V3 · 25 languages";
+        var normal="Parakeet V3 · 25 languages";
         EngineList.ItemsSource=bn?new[]{"Zipformer · Bangla"}:new[]{installed?normal:"Download "+normal,"Parakeet Ultra · 25 languages"};
         EngineList.SelectedIndex = !bn && settings.Ultra ? 1 : 0;
         EngineList.IsEnabled = !bn;
@@ -451,8 +482,8 @@ public partial class MainWindow : Window
 
     private void EngineChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!ready || switching || EngineList.SelectedIndex < 0 || settings.SelectedModel == 3 || settings.Language>=Settings.Custom) return;
-        if(EngineList.SelectedIndex==0 && !Library.Complete(Library.Root(models,Model.All[settings.Language==2?0:1])))
+        if (!ready || switching || EngineList.SelectedIndex < 0 || settings.Language == 2 || settings.SelectedModel == 3 || settings.Language>=Settings.Custom) return;
+        if(EngineList.SelectedIndex==0 && !Library.Complete(Library.Root(models,Model.All[1])))
         {
             RefreshModels();
             Dispatcher.InvokeAsync(()=>OpenLibrary(this,new RoutedEventArgs()));
@@ -550,7 +581,6 @@ public partial class MainWindow : Window
             settings.Pair=string.Join("+",selected);
             index=Model.IsEnglishBangla(settings.Pair)?Settings.EnglishBangla:Settings.Custom;
         }
-        else if(index==2)settings.Ultra=false;
         settings.Language=index;
         RefreshModels();
         Save();
@@ -658,10 +688,13 @@ public partial class MainWindow : Window
     internal async Task RenderPreview()
     {
         var root = (FrameworkElement)Content;
-        ModelName.Text = settings.Bilingual ? "V2 + Zipformer" : Model.All[settings.ModelIndex].Title; ShowLanguage();
+        pill.CheckLayout();
+        ModelName.Text = settings.ModelLabel; ShowLanguage();
         foreach (string value in new[] { "Ctrl", "Alt", "D" })
             Keys.Children.Add(new Border { Style = (Style)FindResource("Keycap"), Child = new TextBlock { Text = value, FontSize = 13, FontWeight = FontWeights.SemiBold } });
         Status.Text = "Click where you want to type. CaretVoice won’t press Enter.";
+        SwitchHint.Visibility=settings.CanQuickSwitch?Visibility.Visible:Visibility.Collapsed;
+        SwitchHint.Text="Ctrl + Alt + B  ·  English / Bangla";
         SetPhase(0);
         Live.IsChecked = true; Noise.IsChecked = false;
         if (Live.IsChecked != true || Noise.IsChecked != false) throw new InvalidOperationException();
@@ -725,6 +758,7 @@ public partial class MainWindow : Window
         closing = true;
         timer.Stop();
         if (registered) UnregisterHotKey(handle, 1);
+        if (switchRegistered) UnregisterHotKey(handle, 2);
         job?.Cancel();
         recorder?.Dispose();
         if (phase != 2 && loading.IsCompleted && previewTask.IsCompleted) speech.Dispose();

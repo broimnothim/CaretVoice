@@ -15,10 +15,9 @@ internal record Model(string Folder)
     {
         if (Array.IndexOf(languages.Split('+'), chosen) < 0)
             throw new InvalidDataException("Detected language is outside the selection.");
-        if (chosen == "bn") return All[3];
-        return IsEnglishBangla(languages) ? All[0] : All[2];
+        return All[Select(chosen, true)];
     }
-    internal static int Select(string lang, bool ultra) => lang == "bn" ? 3 : ultra ? 2 : lang == "en" ? 0 : 1;
+    internal static int Select(string lang, bool ultra) => lang == "bn" ? 3 : lang == "en" ? 0 : ultra ? 2 : 1;
     public string Title => Folder switch { "v2" => "Parakeet V2", "v3" => "Parakeet V3", "ultra" => "Parakeet Ultra", _ => "Zipformer BN" };
     public string FileName => Path.Combine(Folder, Folder == "bn" ? "encoder.onnx" : "encoder.int8.onnx");
 }

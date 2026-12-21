@@ -45,6 +45,11 @@ foreach($file in $files.Keys){
  Get-ExtraModelFile "$ultra/$file" "$ModelCache/ultra-$file" $files[$file]
  Copy-Item "$ModelCache/ultra-$file" "$extra/$file"
 }
+$v2='sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8'
+Get-ExtraModelFile "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$v2.tar.bz2" "$ModelCache/v2.tar.bz2" '6FC4426B54AA549A0019B8A75B8DEA59164E71790A37AC56A045AD57F915F714'
+$v2Dir=New-Item -ItemType Directory -Force "$Destination/models/v2"
+tar.exe -xf "$ModelCache/v2.tar.bz2" -C $v2Dir.FullName --strip-components 1 "$v2/encoder.int8.onnx" "$v2/decoder.int8.onnx" "$v2/joiner.int8.onnx" "$v2/tokens.txt" "$v2/README.md"
+if($LASTEXITCODE){throw 'English model extraction failed'}
 $bn='sherpa-onnx-streaming-zipformer-bn-vosk-2026-02-09'
 Get-ExtraModelFile "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/$bn.tar.bz2" "$ModelCache/bn.tar.bz2" '1BC89D81EE33BA7DDEF8454736AEEB55E3CC1593274272485C6DA342202B4B18'
 $bnDir=New-Item -ItemType Directory -Force "$Destination/models/bn"

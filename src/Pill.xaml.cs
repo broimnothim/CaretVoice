@@ -12,7 +12,7 @@ namespace CaretVoice;
 
 public partial class Pill : Window
 {
-    internal event Action? Toggle, Abort;
+    internal event Action? Toggle, Abort, SwitchLanguage;
     [DllImport("user32.dll")] private static extern int GetWindowLong(nint h, int index);
     [DllImport("user32.dll")] private static extern int SetWindowLong(nint h, int index, int style);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint h, nint after, int x, int y, int w, int height, uint flags);
@@ -34,14 +34,21 @@ public partial class Pill : Window
             Levels.Children[i].RenderTransform = bars[i] = new ScaleTransform(1, .2);
         var area = SystemParameters.WorkArea;
         Left = area.Left + (area.Width - Width) / 2;
-        Top = area.Bottom - Height - 8;
+        Top = area.Bottom - Height / 2 - 38;
         SourceInitialized += (_, _) =>
         {
             hwnd = new WindowInteropHelper(this).Handle;
             SetWindowLong(hwnd, -20, GetWindowLong(hwnd, -20) | 0x08000080);
             HwndSource.FromHwnd(hwnd).AddHook(PreventFocus);
         };
-        IsVisibleChanged += (_, _) => { if (!IsVisible) EndMotion(); };
+        IsVisibleChanged += (_, _) => { if (!IsVisible) EndMotion(); else Dispatcher.InvokeAsync(KeepVisible); };
+        Capsule.SizeChanged += (_, _) => KeepVisible();
+        PreviewMouseRightButtonUp += (_, e) =>
+        {
+            if (state != 0 || !Capsule.IsMouseOver || held) return;
+            e.Handled = true;
+            SwitchLanguage?.Invoke();
+        };
     }
 
     private static nint PreventFocus(nint h, int msg, nint w, nint l, ref bool handled)
@@ -90,19 +97,59 @@ public partial class Pill : Window
         }
     }
 
+    private void KeepVisible()
+    {
+        if (held || hwnd == 0 || !IsVisible || Capsule.ActualWidth <= 0 || !GetWindowRect(hwnd, out var r)) return;
+        var center = new System.Drawing.Point((r.Left + r.Right) / 2, (r.Top + r.Bottom) / 2);
+        var area = Forms.Screen.FromPoint(center).WorkingArea;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        ClampToScreen(r.Left + Dock.X * dpi.DpiScaleX, r.Top + Dock.Y * dpi.DpiScaleY, area);
+        Position(goalX, goalY);
+        x = goalX;
+        y = goalY;
+    }
+
+    private void ClampToScreen(double left, double top, System.Drawing.Rectangle area)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double half = Width * dpi.DpiScaleX / 2, high = Height * dpi.DpiScaleY / 2;
+        double pad = Math.Min(area.Width / 2d, Capsule.ActualWidth * dpi.DpiScaleX / 2);
+        double padY = Math.Min(area.Height / 2d, Capsule.ActualHeight * dpi.DpiScaleY / 2);
+        goalX = Math.Clamp(left + half, area.Left + pad, area.Right - pad) - half;
+        goalY = Math.Clamp(top + high, area.Top + padY, area.Bottom - padY) - high;
+    }
+
+    private void Position(double left, double top)
+    {
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var width = Width * dpi.DpiScaleX;
+        var height = Height * dpi.DpiScaleY;
+        var center = new System.Drawing.Point((int)(left + width / 2), (int)(top + height / 2));
+        var area = Forms.Screen.FromPoint(center).WorkingArea;
+        int actualX = (int)Math.Round(Math.Clamp(left, area.Left, Math.Max(area.Left, area.Right - width)));
+        int actualY = (int)Math.Round(Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - height)));
+        Dock.X = (left - actualX) / dpi.DpiScaleX;
+        Dock.Y = (top - actualY) / dpi.DpiScaleY;
+        LiveBox.VerticalAlignment = Dock.Y < 0 ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        SetWindowPos(hwnd, 0, actualX, actualY, 0, 0, 0x15);
+    }
+
     private void Pressed(object sender, MouseButtonEventArgs e)
     {
         if (!Capsule.IsMouseOver || !GetWindowRect(hwnd, out var r)) return;
-        onButton = Action.IsMouseOver && Action.IsEnabled;
-        onCancel = Discard.IsMouseOver;
+        onButton = Inside(Action,e.GetPosition(Action)) && Action.IsEnabled;
+        onCancel = Discard.IsVisible && Inside(Discard,e.GetPosition(Discard));
         pointer = Forms.Cursor.Position;
-        startX = r.Left;
-        startY = r.Top;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        startX = r.Left + (int)Math.Round(Dock.X * dpi.DpiScaleX);
+        startY = r.Top + (int)Math.Round(Dock.Y * dpi.DpiScaleY);
         goalX = x = startX;
         goalY = y = startY;
         vx = vy = 0;
         moving = dragging = false;
         held = CaptureMouse();
+        if (held && onButton) Action.Tag = "pressed";
+        if (held && onCancel) Discard.Tag = "pressed";
         e.Handled = true;
         if (held) Animate();
     }
@@ -116,11 +163,24 @@ public partial class Pill : Window
         ReleaseMouseCapture();
         e.Handled = true;
         if (!click) return;
-        if (onCancel) Abort?.Invoke();
-        else if (onButton) Toggle?.Invoke();
+        if (onCancel && Discard.IsVisible && Inside(Discard,e.GetPosition(Discard))) Abort?.Invoke();
+        else if (onButton && Action.IsEnabled && Inside(Action,e.GetPosition(Action))) Toggle?.Invoke();
     }
 
-    private void Lost(object sender, MouseEventArgs e) => held = false;
+    private static bool Inside(FrameworkElement element, Point point)
+    {
+        double radius = Math.Min(element.ActualHeight,element.ActualWidth) / 2;
+        if (radius <= 0) return false;
+        double dx = point.X - Math.Clamp(point.X, radius, element.ActualWidth-radius);
+        double dy = point.Y - radius;
+        return dx*dx + dy*dy <= radius*radius;
+    }
+
+    private void Lost(object sender, MouseEventArgs e)
+    {
+        held = false;
+        Action.Tag = Discard.Tag = null;
+    }
 
     private void SamplePointer()
     {
@@ -129,11 +189,7 @@ public partial class Pill : Window
         if (!dragging && Math.Abs(dx) + Math.Abs(dy) < 5) return;
         moving = dragging = true;
         var area = Forms.Screen.FromPoint(p).WorkingArea;
-        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        double half = Width * scale / 2;
-        double pad = 118 * scale;
-        goalX = Math.Clamp(startX + dx + half, area.Left + pad, area.Right - pad) - half;
-        goalY = Math.Clamp(startY + dy, area.Top - 8 * scale, area.Bottom - (Height - 8) * scale);
+        ClampToScreen(startX + dx, startY + dy, area);
     }
 
     private void Animate()
@@ -180,7 +236,7 @@ public partial class Pill : Window
         if (moving)
         {
             bool settled = Math.Abs(goalX - x) + Math.Abs(goalY - y) < .6 && Math.Abs(vx) + Math.Abs(vy) < 8;
-            SetWindowPos(hwnd, 0, (int)Math.Round(settled ? goalX : x), (int)Math.Round(settled ? goalY : y), 0, 0, 0x15);
+            Position(settled ? goalX : x, settled ? goalY : y);
             if (!held && settled) moving = false;
         }
         if (animate)
@@ -203,6 +259,41 @@ public partial class Pill : Window
         Stretch.ScaleX = Stretch.ScaleY = stretchX = stretchY = 1;
         Lean.Angle = tilt = vx = vy = tiltSpeed = liftSpeed = squashSpeed = 0;
         Shade.ShadowDepth = 4;
+    }
+
+    internal void CheckLayout()
+    {
+        var root = (FrameworkElement)Content;
+        foreach (var (phase, label) in new[] { (0, ""), (1, "00:00"), (2, "Transcribing"), (3, "Retry") })
+        {
+            Update(phase, label, label);
+            root.Measure(new Size(Width, Height));
+            root.Arrange(new Rect(0, 0, Width, Height));
+            root.UpdateLayout();
+            foreach (var button in new[] { Action, Discard })
+            {
+                if (button.Visibility != Visibility.Visible) continue;
+                var p = button.TranslatePoint(new Point(), Capsule);
+                if (button.ActualHeight != 32 || p.Y < 3.9 || p.Y + button.ActualHeight > 36.1 ||
+                    p.X < 3.9 || p.X + button.ActualWidth > Capsule.ActualWidth - 3.9 ||
+                    Inside(button, new Point()) || !Inside(button, new Point(button.ActualWidth/2,16)))
+                    throw new InvalidOperationException("Pill bounds or hit area invalid");
+            }
+            if (phase != 1) continue;
+            foreach(var button in new[] { Action, Discard })
+            {
+                button.Tag = "pressed";
+                root.UpdateLayout();
+                var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(580,424,192,192,PixelFormats.Pbgra32);
+                bmp.Render(root);
+                using var file = System.IO.File.Create(button.Name+".png");
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+                enc.Save(file);
+                button.Tag=null;
+            }
+        }
+        Update(0,"","");
     }
 
     private void Clicked(object sender, RoutedEventArgs e) => Toggle?.Invoke();
